@@ -1,0 +1,54 @@
+// Buyer side: a normal x402 fetch, plus the guard that checks Hedera before paying for the same request again.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
+import { PrivateKey, Transaction, createClientHederaSigner, mirrorNodeUrlForNetwork } from "@x402/hedera";
+import { ExactHederaScheme } from "@x402/hedera/exact/client";
+import { mirrorFetcher, reconcileAll, requestKey, type FetchTx, type Verdict } from "./guard.js";
+
+export interface Ledger { get(key: string): string[]; add(key: string, txId: string): void }
+
+/** Local file ledger: request key -> transaction ids of payments already signed for it. */
+export function fileLedger(path = ".guard-ledger.json"): Ledger {
+  const read = (): Record<string, string[]> => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {});
+  return {
+    get: (k) => read()[k] ?? [],
+    add: (k, tx) => { const all = read(); all[k] = [...(all[k] ?? []), tx]; writeFileSync(path, JSON.stringify(all, null, 1)); },
+  };
+}
+
+export interface Buyer {
+  /** Plain x402 client: pays whenever the seller asks. */
+  pay(url: string): Promise<{ res: Response; txId?: string }>;
+  /** Guarded: pays only if no earlier payment for this request settled or could still settle. */
+  payGuarded(url: string): Promise<{ verdict: Verdict; res?: Response; txId?: string }>;
+}
+
+export function createBuyer(o: { accountId: string; privateKey: string; network: string; ledger: Ledger; salt: string; fetchTx?: FetchTx }): Buyer {
+  const signer = createClientHederaSigner(o.accountId, PrivateKey.fromStringECDSA(o.privateKey), { network: o.network });
+  let lastTx: string | undefined;
+  const client = new x402Client().register(o.network as `${string}:${string}`, new ExactHederaScheme(signer));
+  // The transaction id is fixed when the payment is signed, before anything is sent. Record it then,
+  // so a crash or a lost response after this point still leaves a trail to reconcile.
+  client.onAfterPaymentCreation(async ({ paymentPayload }) => {
+    const b64 = (paymentPayload.payload as { transaction?: string }).transaction;
+    lastTx = b64 ? Transaction.fromBytes(Buffer.from(b64, "base64")).transactionId?.toString() : undefined;
+  });
+  const paidFetch = wrapFetchWithPayment(fetch, client);
+  const fetchTx = o.fetchTx ?? mirrorFetcher(mirrorNodeUrlForNetwork(o.network));
+
+  const pay = async (url: string, key?: string) => {
+    lastTx = undefined;
+    const res = await paidFetch(url, key ? { headers: { "idempotency-key": key } } : undefined);
+    if (lastTx && key) o.ledger.add(key, lastTx);
+    return { res, txId: lastTx };
+  };
+  return {
+    pay: (url) => pay(url),
+    async payGuarded(url) {
+      const key = requestKey(o.salt, "GET", url);
+      const verdict = await reconcileAll(o.ledger.get(key), fetchTx);
+      if (verdict.action !== "pay") return { verdict };
+      return { verdict, ...(await pay(url, key)) };
+    },
+  };
+}
