@@ -65,6 +65,9 @@ npm run request-test -- https://shopper-service-xi.vercel.app https://your-selle
 
 Two fixture sellers run on the same host for trying it out: `/fixture/charges-again/quote` and `/fixture/retry-safe/quote` (0.01 HBAR). The retry-safe fixture keeps its served keys in memory, so it can forget them when the host restarts.
 
+### Try it without a wallet
+The board has a "Try it yourself" section: one click runs the real test against one of Shopper's own two fixture sellers on Hedera testnet and shows the settled payments. It calls `GET /demo?seller=charges-again|retry-safe`, which is free. The run is logged as a fixture, so it never counts as an outside seller or as income.
+
 ## Results as ENSv2 names (Sepolia)
 Shopper owns `x402shopper.eth` on the ENSv2 Sepolia deployment, with its own registry (`0x659C1ef0E33D2a3d4BaD640b45040572a8e4F9CB`) and its own permissioned resolver (`0xFf7Ef75D3c087E7f5aF029990a5e6dFC157Cd7FA`). Each tested seller gets a subname that carries the result as text records and expires after 24 hours, so an old result stops being a promise by itself. A failed re-test unregisters the name.
 

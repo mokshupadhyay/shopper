@@ -67,6 +67,7 @@ table{border-collapse:collapse;width:100%;min-width:720px;font-size:14.5px}
 th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:12.5px;color:var(--mut);font-weight:600}tr:last-child td{border-bottom:0}
 details summary{cursor:pointer;color:var(--mut);font-size:15px;margin-bottom:10px}
+.try{display:flex;flex-wrap:wrap;gap:10px}.btn{font:inherit;font-weight:600;padding:10px 16px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}.btn[disabled]{opacity:.5;cursor:wait}
 .cta{background:var(--ink);color:var(--bg);border-radius:16px;padding:26px 26px;display:flex;flex-direction:column;gap:14px}
 .cta p{color:inherit;opacity:.82;max-width:64ch}.cta a{color:inherit}
 .cta pre{margin:0;background:rgba(127,127,127,.22);border-radius:10px;padding:14px 16px;overflow-x:auto;font:13.5px/1.5 "JetBrains Mono",monospace}
@@ -98,6 +99,13 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
   <h2>What one retry costs</h2>
   <p>The answer to a paid request gets lost on the way back. The buyer does what any client does and asks again.</p>
   <div class="two" id="demo"><div class="skel">Loading from Hedera…</div></div>
+</section>
+
+<section class="sec">
+  <h2>Try it yourself</h2>
+  <p>Run the real test now, free, with no wallet. Shopper pays one of its own two demo sellers on Hedera testnet, asks again, and counts the payments. It takes about 30 seconds.</p>
+  <div class="try"><button class="btn" data-demo="charges-again">Test the seller that charges twice</button><button class="btn" data-demo="retry-safe">Test the retry-safe seller</button></div>
+  <div id="tryout" class="mut" aria-live="polite"></div>
 </section>
 
 <section class="sec">
@@ -161,6 +169,20 @@ const when = (iso) => { const d = new Date(iso); return isNaN(d) ? esc(iso) : d.
 const ARRANGED = { "0.0.11710046": "ListReceipt, swap agreed in the ETHGlobal Discord on 4 Dec 2026" };
 const isFixture = (t) => t.fixture || /\/\/(localhost|127\.0\.0\.1)[:/]/.test(t.seller) || /\/fixture\//.test(t.seller);
 const logLink = (m) => `<a class="mono" href="${SCAN}/topic/${esc(m.topic)}" target="_blank" rel="noopener">${esc(m.topic)} #${m.seq}</a>`;
+const SERVICE = "https://shopper-service-xi.vercel.app";
+document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", async () => {
+  const out = document.getElementById("tryout"), all = document.querySelectorAll("[data-demo]"), t0 = Date.now();
+  all.forEach((x) => { x.disabled = true; });
+  const tick = setInterval(() => { out.textContent = `Running a real test on Hedera testnet… ${Math.round((Date.now() - t0) / 1000)} s`; }, 1000);
+  try {
+    const r = await fetch(`${SERVICE}/demo?seller=${b.dataset.demo}`), j = await r.json();
+    if (!r.ok) throw new Error(j.error || "the test did not finish");
+    const v = verdict[j.retrySafe] || verdict.unknown, n = j.payments.length;
+    out.innerHTML = `<strong>${v[1]}.</strong> ${n} payment${n === 1 ? "" : "s"} settled for one order: ${j.payments.map((p) => txLink(p)).join(", ")}.`
+      + (j.hcs ? ` Logged as ${logLink({ topic: j.hcs.topicId, seq: j.hcs.sequence })}.` : "") + " This was our own demo seller, so it is not counted as an outside seller.";
+  } catch (e) { out.textContent = "Could not run the test: " + e.message; }
+  finally { clearInterval(tick); all.forEach((x) => { x.disabled = false; }); }
+}));
 const verdict = { yes: ["ok", "Retry-safe"], no: ["bad", "Charges twice on a retry"], unknown: ["unk", "Could not tell"] };
 
 async function messages() {

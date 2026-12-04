@@ -70,7 +70,7 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   app.get("/", (_req, res) => res.json({
     name: "Shopper", what: "Pays an x402 seller as a real customer, repeats the request, and records on Hedera whether the retry was charged twice.",
     test: { method: "GET", path: "/test?url=<your x402 seller url>", priceTinybars: env.testFeeTinybars, asset: "HBAR", network: env.network, payTo: agent.id },
-    fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], hcsTopic: env.topicId ?? null,
+    fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], demo: "GET /demo?seller=charges-again|retry-safe (free: runs the test on our own fixture seller)", hcsTopic: env.topicId ?? null,
   }));
   // A badge for a seller's README, drawn from the latest logged test of that seller. Free.
   app.get("/badge", async (req, res) => {
@@ -92,6 +92,29 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   });
 
   app.get("/health", (_req, res) => res.json({ ok: true, fixture: true })); // fixture: true = sellers under /fixture are ours
+
+  // Free live demo for the board: the same test, run against one of our own fixture sellers, so anyone can watch it work
+  // without a wallet. Nobody pays a fee and the seller price goes from the agent to our own fixture account, so a run
+  // costs only network fees. One run at a time.
+  let demoBusyUntil = 0;
+  app.get("/demo", async (req, res) => {
+    res.set("access-control-allow-origin", "*");
+    const which = req.query.seller === "retry-safe" ? "retry-safe" : "charges-again";
+    if (Date.now() < demoBusyUntil) return void res.status(429).json({ error: "a demo test is already running; try again in a minute" });
+    demoBusyUntil = Date.now() + 60_000;
+    try {
+      const host = req.get("host") ?? "";
+      const self = `${/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https"}://${host}`;
+      const result = await probeSeller(`${self}/fixture/${which}/quote`, { buyer, fetchTx, network: env.network });
+      // fixture + ownRequest keep a demo run out of every "outside" number on the board.
+      const record = { kind: "seller_test", fixture: true, demo: true, requestedBy: null, ownRequest: true, feeTinybars: "0", ...result };
+      const logged = env.topicId ? await logToTopic(env.topicId, record) : null;
+      res.json({ ...record, hcs: logged && { topicId: env.topicId, sequence: logged.sequence } });
+    } catch (e) {
+      demoBusyUntil = 0;
+      res.status(502).json({ error: "the demo test could not be completed", detail: (e as Error).message.slice(0, 300) });
+    }
+  });
 
   // retry-safe fixture: a repeated Idempotency-Key is served from the first paid result, before any payment is asked for.
   const served = new Map<string, unknown>();
