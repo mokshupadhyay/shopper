@@ -76,11 +76,27 @@ export function sellerLabel(url: string): string {
 export const KEYS = { retrySafe: "shopper.retry-safe", delivered: "shopper.delivered", testedAt: "shopper.tested-at", seller: "shopper.seller", hcs: "shopper.hcs", status: "shopper.status" } as const;
 
 // Every write is simulated first, so a wrong role or argument fails before any gas is spent.
+/**
+ * Waits for a transaction's receipt. A public RPC can fail to report a receipt that already exists; on 4 Dec 2026 that
+ * made a finished name update look failed, so its log entry was never written. When the normal wait gives up, ask for
+ * the receipt directly a few times before calling it a failure.
+ */
+export async function receiptOf<R>(wait: () => Promise<R>, direct: () => Promise<R | null>, tries = 10, gapMs = 4_000): Promise<R> {
+  try { return await wait(); } catch (e) {
+    for (let i = 0; i < tries; i++) {
+      const r = await direct().catch(() => null);
+      if (r) return r;
+      await new Promise((ok) => setTimeout(ok, gapMs));
+    }
+    throw e;
+  }
+}
+
 async function send(request: Parameters<ReturnType<typeof publicClient>["simulateContract"]>[0]): Promise<{ hash: Hex; result: unknown }> {
   const pub = publicClient(), { account, client } = wallet();
   const sim = await pub.simulateContract({ ...request, account } as never);
   const hash = await client.writeContract(sim.request as never);
-  const receipt = await pub.waitForTransactionReceipt({ hash });
+  const receipt = await receiptOf(() => pub.waitForTransactionReceipt({ hash, timeout: 45_000 }), () => pub.getTransactionReceipt({ hash }));
   if (receipt.status !== "success") throw new Error(`transaction reverted: ${hash}`);
   return { hash, result: sim.result };
 }
