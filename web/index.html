@@ -157,6 +157,8 @@ const txLink = (id, label) => `<a class="mono" href="${SCAN}/transaction/${encod
 const hbarOf = (tiny) => Number(tiny) / 1e8;
 const price = (quote) => !quote ? "not quoted" : quote.asset === "0.0.0" ? hbarOf(quote.amount) + " HBAR" : quote.asset === "0.0.429274" ? (Number(quote.amount) / 1e6) + " USDC" : esc(quote.amount) + " of " + esc(quote.asset);
 const when = (iso) => { const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC"; };
+// Buyers we agreed a swap with in public (we bought from them, they bought from us). Real payments, but not unprompted demand.
+const ARRANGED = { "0.0.11710046": "ListReceipt, swap agreed in the ETHGlobal Discord on 4 Dec 2026" };
 const isFixture = (t) => t.fixture || /\/\/(localhost|127\.0\.0\.1)[:/]/.test(t.seller) || /\/fixture\//.test(t.seller);
 const logLink = (m) => `<a class="mono" href="${SCAN}/topic/${esc(m.topic)}" target="_blank" rel="noopener">${esc(m.topic)} #${m.seq}</a>`;
 const verdict = { yes: ["ok", "Retry-safe"], no: ["bad", "Charges twice on a retry"], unknown: ["unk", "Could not tell"] };
@@ -198,13 +200,14 @@ function render(ms) {
   // Income is only a test another account paid for. Tests we bought ourselves are marked ownRequest and never counted.
   const bought = real.filter((t) => t.requestedBy && t.ownRequest === false);
   const income = bought.reduce((n, t) => n + Number(t.feeTinybars || 0), 0);
+  const swaps = bought.filter((t) => ARRANGED[t.requestedBy]).length;
 
   document.getElementById("stats").innerHTML = [
     ["", latest.length, latest.length === 1 ? "outside seller tested" : "outside sellers tested"],
     ["bad", everTwice.length, "charged twice on a retry"],
     ["ok", fixed.length, "fixed it and passed a re-test"],
     ["", payCount, "payments checked on Hedera"],
-    ["ok", bought.length, (bought.length === 1 ? "paid test" : "paid tests") + " from outside accounts" + (income ? " (" + hbarOf(String(income)) + " HBAR earned)" : "")],
+    ["ok", bought.length, (bought.length === 1 ? "paid test" : "paid tests") + " from outside accounts" + (income ? " (" + hbarOf(String(income)) + " HBAR" + (swaps ? ", " + swaps + " an arranged swap" : "") + ")" : "")],
   ].map(([c, n, l]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join("");
 
   const cards = [];
@@ -250,7 +253,7 @@ function render(ms) {
 
   document.getElementById("history").innerHTML = [...real].reverse().map((t) => { const [cls, label] = verdict[t.retrySafe] || verdict.unknown;
     const u = (() => { try { const x = new URL(t.seller); return esc(x.host) + '<span class="mut">' + esc(x.pathname) + "</span>"; } catch { return esc(t.seller); } })();
-    const by = !t.requestedBy ? '<span class="mut">us, from the command line</span>' : esc(t.requestedBy) + (t.ownRequest === false ? ' <span class="tag ok">outside</span>' : ' <span class="mut">(ours)</span>');
+    const by = !t.requestedBy ? '<span class="mut">us, from the command line</span>' : esc(t.requestedBy) + (t.ownRequest === false ? (ARRANGED[t.requestedBy] ? ' <span class="tag plain">outside, arranged swap</span>' : ' <span class="tag ok">outside</span>') : ' <span class="mut">(ours)</span>');
     return `<tr><td>${when(t.testedAt)}</td><td class="mono">${u}</td><td><span class="tag ${cls}">${label}</span></td><td>${t.payments.map((p) => txLink(p)).join("<br>") || "–"}</td><td class="mono">${by}</td><td>${logLink(t)}</td></tr>`; }).join("") || '<tr><td colspan="6" class="mut">No outside sellers tested yet.</td></tr>';
 
   document.getElementById("fixwrap").hidden = fix.length === 0;
