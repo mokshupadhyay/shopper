@@ -34,6 +34,8 @@ Accounts: buyer `0.0.11714007`, fixture seller `0.0.11726896`, facilitator (fee 
 ## The seller test
 `npm run probe -- <seller url>` buys from an x402 seller as a real customer, then repeats the same request with the same idempotency key and a fresh payment on offer. It records whether the buyer was charged a second time, and logs the result to the HCS topic.
 
+Sellers that take a JSON POST are tested with `npm run probe -- <seller url> --post '<json body>'`; the same body goes out on every call and is never logged. The buyer pays in HBAR, or in testnet USDC (`0.0.429274`) up to 0.05 USDC per payment once `npm run setup:usdc` has associated the agent account with the token. No USDC seller has been tested yet.
+
 Checked against our two fixture sellers, whose behaviour we know (4 Dec 2026, testnet):
 
 | Fixture seller | Known behaviour | Test result | HCS message |
@@ -97,4 +99,4 @@ npm run demo             # terminal 2
 - A seller that charges every fresh payment is not breaking the x402 spec; the idempotency extension is optional.
 
 ## AI use
-Written with Claude Code (Anthropic) as a coding assistant, directed and reviewed by the team. `src/report.ts`, `src/report-cli.ts`, `src/policy.ts`, `src/badge.ts` and their tests (plus `test/ens-label.test.ts`) were written with free-pi (DeepSeek V4.1 Flash) from a written spec, then reviewed.
+Written with Claude Code (Anthropic) as a coding assistant, directed and reviewed by the team. `src/report.ts`, `src/report-cli.ts`, `src/policy.ts`, `src/badge.ts`, `src/seller-kit.ts` and their tests (plus `test/ens-label.test.ts` and `docs/FIX_DOUBLE_CHARGE.md`) were written with free-pi (DeepSeek V4.1 Flash) from a written spec, then reviewed.

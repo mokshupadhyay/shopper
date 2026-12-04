@@ -16,21 +16,35 @@ export function fileLedger(path = ".guard-ledger.json"): Ledger {
   };
 }
 
+/** The request being bought. Default is a plain GET; a JSON body makes it a POST. */
+export interface PaidRequest { method?: string; body?: string; contentType?: string }
+
+/** One more asset the buyer may pay in, with its own hard cap per payment (in the token's smallest unit). */
+export interface AllowedAsset { asset: string; maxAmountPerPayment: string }
+
 export interface Buyer {
   /** Plain x402 client: pays whenever the seller asks. */
-  pay(url: string, idempotencyKey?: string): Promise<{ res: Response; txId?: string }>;
+  pay(url: string, idempotencyKey?: string, request?: PaidRequest): Promise<{ res: Response; txId?: string }>;
   /** Guarded: pays only if no earlier payment for this request settled or could still settle. */
   payGuarded(url: string): Promise<{ verdict: Verdict; res?: Response; txId?: string }>;
 }
 
-export function createBuyer(o: { accountId: string; privateKey: string; network: string; ledger: Ledger; salt: string; fetchTx?: FetchTx; maxTinybarsPerPayment?: string }): Buyer {
+/** Builds the fetch options for a request, so the unpaid and the paid call are byte-for-byte the same request. */
+export function requestInit(request: PaidRequest = {}, idempotencyKey?: string): RequestInit {
+  const headers: Record<string, string> = {};
+  if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
+  if (request.body !== undefined) headers["content-type"] = request.contentType ?? "application/json";
+  return { method: request.method ?? (request.body !== undefined ? "POST" : "GET"), headers, ...(request.body !== undefined ? { body: request.body } : {}) };
+}
+
+export function createBuyer(o: { accountId: string; privateKey: string; network: string; ledger: Ledger; salt: string; fetchTx?: FetchTx; maxTinybarsPerPayment?: string; extraAssets?: AllowedAsset[] }): Buyer {
   const signer = createClientHederaSigner(o.accountId, PrivateKey.fromStringECDSA(o.privateKey), { network: o.network });
   let lastTx: string | undefined;
   const network = o.network as `${string}:${string}`;
-  // The client refuses non-default assets unless told otherwise. Allow HBAR only, with a hard cap per payment.
+  // The client refuses any asset it was not told about. HBAR is always allowed; tokens only when listed. Each has a hard cap per payment.
   const client = x402Client.fromConfig({
     schemes: [{ network, client: new ExactHederaScheme(signer) }],
-    spendControls: { allowedAssets: [{ network, asset: "0.0.0", maxAmountPerPayment: o.maxTinybarsPerPayment ?? "100000000" }] },
+    spendControls: { allowedAssets: [{ network, asset: "0.0.0", maxAmountPerPayment: o.maxTinybarsPerPayment ?? "100000000" }, ...(o.extraAssets ?? []).map((a) => ({ network, ...a }))] },
   });
   // The transaction id is fixed when the payment is signed, before anything is sent. Record it then,
   // so a crash or a lost response after this point still leaves a trail to reconcile.
@@ -42,14 +56,14 @@ export function createBuyer(o: { accountId: string; privateKey: string; network:
   const fetchTx = o.fetchTx ?? mirrorFetcher(mirrorNodeUrlForNetwork(o.network));
 
   // `record` = also write the payment into the guard's ledger under this key.
-  const pay = async (url: string, key?: string, record = false) => {
+  const pay = async (url: string, key?: string, record = false, request: PaidRequest = {}) => {
     lastTx = undefined;
-    const res = await paidFetch(url, key ? { headers: { "idempotency-key": key } } : undefined);
+    const res = await paidFetch(url, requestInit(request, key));
     if (lastTx && key && record) o.ledger.add(key, lastTx);
     return { res, txId: lastTx };
   };
   return {
-    pay: (url, idempotencyKey) => pay(url, idempotencyKey),
+    pay: (url, idempotencyKey, request) => pay(url, idempotencyKey, false, request),
     async payGuarded(url) {
       const key = requestKey(o.salt, "GET", url);
       const verdict = await reconcileAll(o.ledger.get(key), fetchTx);

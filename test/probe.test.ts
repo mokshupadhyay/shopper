@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyRetry, parseQuote, probeSeller } from "../src/probe.js";
-import type { Buyer } from "../src/buyer.js";
+import { requestInit, type Buyer } from "../src/buyer.js";
 
 const header = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64");
 const accepts = [{ network: "hedera:testnet", asset: "0.0.0", amount: "1000000", payTo: "0.0.9" }];
@@ -56,5 +56,22 @@ describe("probeSeller", () => {
     expect(r.retrySafe).toBe("yes");
     expect(r.payments).toHaveLength(1);
     expect(r.priceChangedOnRetry).toBe(false);
+  });
+});
+
+describe("sellers that offer several networks or want a POST", () => {
+  const both = [{ network: "hedera:mainnet", asset: "0.0.456858", amount: "3000", payTo: "0.0.1" }, { network: "hedera:testnet", asset: "0.0.429274", amount: "2000", payTo: "0.0.2" }];
+  it("reports the offer on the buyer's own network", () => expect(parseQuote(header({ accepts: both }), "hedera:testnet")).toMatchObject({ asset: "0.0.429274", amount: "2000", payTo: "0.0.2" }));
+  it("falls back to the first offer when the network is not offered", () => expect(parseQuote(header({ accepts: both }), "hedera:previewnet")?.payTo).toBe("0.0.1"));
+  it("a plain request is a GET with only the idempotency key", () => expect(requestInit({}, "k")).toEqual({ method: "GET", headers: { "idempotency-key": "k" } }));
+  it("a body makes it a JSON POST", () => expect(requestInit({ body: "{\"a\":1}" }, "k")).toEqual({ method: "POST", headers: { "idempotency-key": "k", "content-type": "application/json" }, body: "{\"a\":1}" }));
+  it("sends the same body on the unpaid call, the paid call and the retry, and records the method but not the body", async () => {
+    const seen: (string | undefined)[] = [];
+    const f = (async (_u: string, init?: RequestInit) => { seen.push(init?.body as string); return new Response("{}", { status: 402, headers: { "payment-required": header({ accepts }) } }); }) as unknown as typeof fetch;
+    const buyer: Buyer = { async pay(_u, _k, req) { seen.push(req?.body); return { res: new Response("{\"ok\":1}", { status: 200 }), txId: "0.0.5@1700000000.000000001" }; }, async payGuarded() { return { verdict: { action: "pay" } }; } };
+    const r = await probeSeller("https://s.example/v1/chat", { buyer, fetchTx: async () => [{ result: "SUCCESS", consensus_timestamp: "1" }], fetch: f, settleWaitMs: 0 }, { body: "{\"q\":1}" });
+    expect(seen).toEqual(["{\"q\":1}", "{\"q\":1}", "{\"q\":1}", "{\"q\":1}"]);
+    expect(r.method).toBe("POST");
+    expect(JSON.stringify(r)).not.toContain("\\\"q\\\"");
   });
 });

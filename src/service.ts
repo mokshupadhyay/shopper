@@ -49,7 +49,7 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   const network = env.network as `${string}:${string}`;
   const agent = env.buyer(), fee = env.agentFee(), fixturePayTo = env.sellerId();
   const server = new x402ResourceServer(localFacilitator(env.network, fee.id, fee.key)).register(network, new ExactHederaScheme());
-  const buyer = createBuyer({ accountId: agent.id, privateKey: agent.key, network: env.network, ledger: memoryLedger(), salt: "service", maxTinybarsPerPayment: MAX_SELLER_PRICE_TINYBARS });
+  const buyer = createBuyer({ accountId: agent.id, privateKey: agent.key, network: env.network, ledger: memoryLedger(), salt: "service", maxTinybarsPerPayment: MAX_SELLER_PRICE_TINYBARS, extraAssets: env.extraAssets });
   const fetchTx = mirrorFetcher(mirrorNodeUrlForNetwork(env.network));
   const hbar = (amount: string, payTo: string, description: string) => ({ accepts: [{ scheme: "exact" as const, network, payTo, price: { amount, asset: "0.0.0" } }], description });
 
@@ -111,7 +111,7 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
     let target: URL;
     try { target = checkSellerUrl(req.query.url, o.allowLocalSellers); } catch (e) { return void res.status(400).json({ error: (e as Error).message }); }
     try {
-      const result = await probeSeller(target.toString(), { buyer, fetchTx });
+      const result = await probeSeller(target.toString(), { buyer, fetchTx, network: env.network });
       const self = `${req.protocol}://${req.get("host")}`;
       const fixture = target.toString().startsWith(`${self}/fixture/`) || target.pathname.startsWith("/fixture/") && target.host === req.get("host");
       // A test bought from one of our own accounts is a self-test: it is marked so it is never read as income.

@@ -15,6 +15,8 @@ export const env = {
     : { id: need("BUYER_ACCOUNT_ID"), key: need("BUYER_PRIVATE_KEY") },
   agentFee: () => ({ id: need("AGENT_FEE_ACCOUNT_ID"), key: need("AGENT_FEE_PRIVATE_KEY") }),
   testFeeTinybars: process.env.TEST_FEE_TINYBARS ?? "100000000",
+  // Tokens the buyer may also pay sellers in. Testnet USDC (6 decimals), capped at 0.05 USDC per payment.
+  extraAssets: [{ asset: process.env.USDC_TOKEN_ID ?? "0.0.429274", maxAmountPerPayment: process.env.MAX_USDC_UNITS_PER_PAYMENT ?? "50000" }],
   sellerId: () => need("SELLER_ACCOUNT_ID"),
   facilitator: () => ({ id: need("FACILITATOR_ACCOUNT_ID"), key: need("FACILITATOR_PRIVATE_KEY") }),
   sellerPort: Number(process.env.SELLER_PORT ?? 4021),

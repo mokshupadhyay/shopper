@@ -4,7 +4,7 @@
 //   3. same request, same key, a FRESH payment offered -> is the buyer charged a second time?
 // Step 3 is the retry test. A buyer whose answer was lost will do exactly this.
 import { createHash, randomUUID } from "node:crypto";
-import type { Buyer } from "./buyer.js";
+import { requestInit, type Buyer, type PaidRequest } from "./buyer.js";
 import type { FetchTx } from "./guard.js";
 import { toMirrorId } from "./guard.js";
 
@@ -15,6 +15,7 @@ export type RetrySafe = "yes" | "no" | "unknown";
 export interface ProbeResult {
   v: 1;
   seller: string; // the URL tested
+  method?: string; // only when it was not a GET. The request body is never stored.
   testedAt: string;
   quote: Quote | null;
   delivered: boolean; // paid call returned 2xx with a non-empty body
@@ -30,13 +31,14 @@ export interface ProbeResult {
 }
 
 /** Reads the x402 v2 PAYMENT-REQUIRED header (base64 JSON). */
-export function parseQuote(header: string | null): Quote | null {
+export function parseQuote(header: string | null, network?: string): Quote | null {
   if (!header) return null;
   try {
     const pr = JSON.parse(Buffer.from(header, "base64").toString("utf8")) as {
       accepts?: { network: string; asset: string; amount: string; payTo: string }[]; extensions?: Record<string, unknown>;
     };
-    const a = pr.accepts?.[0];
+    // A seller may offer several networks. Report the one this buyer will actually pay on.
+    const a = (network && pr.accepts?.find((x) => x.network === network)) || pr.accepts?.[0];
     if (!a) return null;
     return { network: a.network, asset: a.asset, amount: a.amount, payTo: a.payTo, advertisesIdempotency: !!pr.extensions && "payment-identifier" in pr.extensions };
   } catch { return null; }
@@ -50,7 +52,7 @@ export function classifyRetry(f: { firstSettled: boolean; secondSettled: boolean
   return "unknown"; // not charged, but not served either
 }
 
-export interface ProbeDeps { buyer: Buyer; fetchTx: FetchTx; fetch?: typeof fetch; settleWaitMs?: number; now?: () => Date }
+export interface ProbeDeps { buyer: Buyer; fetchTx: FetchTx; fetch?: typeof fetch; settleWaitMs?: number; now?: () => Date; network?: string }
 
 async function settled(txId: string | undefined, fetchTx: FetchTx, waitMs: number): Promise<boolean> {
   if (!txId) return false;
@@ -64,30 +66,30 @@ async function settled(txId: string | undefined, fetchTx: FetchTx, waitMs: numbe
   }
 }
 
-export async function probeSeller(url: string, d: ProbeDeps): Promise<ProbeResult> {
+export async function probeSeller(url: string, d: ProbeDeps, request: PaidRequest = {}): Promise<ProbeResult> {
   const f = d.fetch ?? fetch, wait = d.settleWaitMs ?? 20_000, notes: string[] = [];
   const key = randomUUID(); // one idempotency key for the whole test: both calls are "the same request"
-  const headers = { "idempotency-key": key };
+  const init = requestInit(request, key);
 
-  const unpaid = await f(url, { headers });
-  const quote = unpaid.status === 402 ? parseQuote(unpaid.headers.get("payment-required")) : null;
+  const unpaid = await f(url, init);
+  const quote = unpaid.status === 402 ? parseQuote(unpaid.headers.get("payment-required"), d.network) : null;
   if (unpaid.status !== 402) notes.push(`unpaid call answered ${unpaid.status}, not 402`);
 
   const t0 = Date.now();
-  const first = await d.buyer.pay(url, key);
+  const first = await d.buyer.pay(url, key, request);
   const latencyMs = Date.now() - t0;
   const body = first.res.ok ? await first.res.text() : "";
   const firstSettled = await settled(first.txId, d.fetchTx, wait);
   if (first.txId && !firstSettled) notes.push("first payment was signed but did not settle");
 
   // The retry. Ask again without paying, to see what the seller quotes now, then let the client pay if asked.
-  const requote = await f(url, { headers });
-  const quote2 = requote.status === 402 ? parseQuote(requote.headers.get("payment-required")) : null;
-  const second = await d.buyer.pay(url, key);
+  const requote = await f(url, init);
+  const quote2 = requote.status === 402 ? parseQuote(requote.headers.get("payment-required"), d.network) : null;
+  const second = await d.buyer.pay(url, key, request);
   const secondSettled = second.txId !== first.txId && (await settled(second.txId, d.fetchTx, wait));
 
   return {
-    v: 1, seller: url, testedAt: (d.now?.() ?? new Date()).toISOString(), quote,
+    v: 1, seller: url, ...(init.method !== "GET" ? { method: init.method } : {}), testedAt: (d.now?.() ?? new Date()).toISOString(), quote,
     delivered: first.res.ok && body.length > 0, latencyMs: first.res.ok ? latencyMs : null,
     bodySha256: body ? createHash("sha256").update(body).digest("hex") : null,
     payments: [firstSettled ? first.txId! : null, secondSettled ? second.txId! : null].filter((x): x is string => !!x),
