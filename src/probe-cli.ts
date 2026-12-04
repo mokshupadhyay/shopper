@@ -25,8 +25,14 @@ if (env.topicId) {
   // Keep the seller's ENS name in step with its latest test, so a buyer never reads an out-of-date verdict.
   if (!fixture && process.env.ENS_PRIVATE_KEY) {
     const hcs = `${env.topicId}#${r.sequence}`;
-    const out = await publishResult(ensConfig as EnsConfig, sellerLabel(result.seller), { retrySafe: result.retrySafe, delivered: result.delivered, testedAt: result.testedAt, seller: result.seller, hcs }, new Date(Date.now() + 24 * 60 * 60 * 1000));
-    await logToTopic(env.topicId, { kind: "ens_published", seller: result.seller, name: out.name, expiresAt: out.expiresAt, test: hcs, txs: out.txs });
-    console.log(`ENS ${out.name} updated: ${result.retrySafe}`);
+    try {
+      const out = await publishResult(ensConfig as EnsConfig, sellerLabel(result.seller), { retrySafe: result.retrySafe, delivered: result.delivered, testedAt: result.testedAt, seller: result.seller, hcs }, new Date(Date.now() + 24 * 60 * 60 * 1000));
+      await logToTopic(env.topicId, { kind: "ens_published", seller: result.seller, name: out.name, expiresAt: out.expiresAt, test: hcs, txs: out.txs });
+      console.log(`ENS ${out.name} updated: ${result.retrySafe}`);
+    } catch (e) {
+      // The test is already logged. Say how to finish the name, because a half-done update can leave it unregistered.
+      console.error(`ENS update failed: ${(e as Error).message.slice(0, 200)}\nThe test is logged. To finish the name: npm run ens -- publish ${env.topicId} ${r.sequence}`);
+      process.exitCode = 1;
+    }
   }
 }

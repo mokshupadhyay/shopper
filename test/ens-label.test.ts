@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sellerLabel } from "../src/ens.js";
+import { receiptOf, sellerLabel } from "../src/ens.js";
 
 describe("sellerLabel", () => {
   it("keeps host and path, without the known TLD", () => {
@@ -48,5 +48,26 @@ describe("sellerLabel", () => {
 
   it("throws for something that is not a URL", () => {
     expect(() => sellerLabel("not a url")).toThrow();
+  });
+});
+
+describe("receiptOf: a receipt the first wait missed", () => {
+  const boom = new Error("timed out");
+  it("returns the normal result and never asks directly", async () => {
+    let asked = 0;
+    expect(await receiptOf(async () => "r1", async () => { asked++; return "r2"; })).toBe("r1");
+    expect(asked).toBe(0);
+  });
+  it("asks directly after the wait gives up, and keeps asking until the receipt shows", async () => {
+    let asked = 0;
+    expect(await receiptOf(async () => { throw boom; }, async () => (++asked < 3 ? null : "found"), 5, 0)).toBe("found");
+    expect(asked).toBe(3);
+  });
+  it("treats an error from the direct check as not found yet", async () => {
+    let asked = 0;
+    expect(await receiptOf(async () => { throw boom; }, async () => { if (++asked === 1) throw new Error("rpc down"); return "found"; }, 3, 0)).toBe("found");
+  });
+  it("fails with the original error when the receipt never shows", async () => {
+    await expect(receiptOf(async () => { throw boom; }, async () => null, 3, 0)).rejects.toBe(boom);
   });
 });
