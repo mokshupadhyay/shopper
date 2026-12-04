@@ -111,6 +111,12 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
   </details>
 </section>
 
+<section class="sec">
+  <h2>What a buyer reads before paying</h2>
+  <p>Every result is also an ENSv2 name on Sepolia, under <span class="mono">x402shopper.eth</span>. The name expires by itself, and a failed re-test revokes it. A buyer agent resolves the name and refuses to pay when it is missing, expired, revoked or not retry-safe.</p>
+  <div class="scroll"><table><thead><tr><th>Name</th><th>Says</th><th>State right now</th><th>Buyer's decision</th></tr></thead><tbody id="names"><tr><td colspan="4" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
+</section>
+
 <section class="cta">
   <h2>Sell over x402 on Hedera? Get tested.</h2>
   <p>One paid call. Shopper buys from your endpoint, runs the retry test, logs the result and adds your row here. 1 HBAR on testnet, paid over x402.</p>
@@ -221,6 +227,18 @@ function render(ms) {
         ${t.requestedBy ? `<div><dt>Test paid for by</dt><dd class="mono">${esc(t.requestedBy)}</dd></div>` : ""}
       </dl></article>`;
   }).join("") || '<div class="skel">No outside seller tested on this log yet.</div>';
+
+  // ENS names: the latest publish or revoke per name, with the state worked out from the clock, as a buyer would.
+  const names = new Map();
+  for (const m of ms) if ((m.kind === "ens_published" || m.kind === "ens_revoked") && m.name) names.set(m.name, m.kind === "ens_revoked" ? { ...(names.get(m.name) || {}), ...m, revoked: true } : m);
+  const now = Date.now();
+  document.getElementById("names").innerHTML = [...names.values()].reverse().map((n) => {
+    const [tp, sq] = String(n.test || "").split("#"); const t = ms.find((x) => x.topic === tp && String(x.seq) === sq && x.kind === "seller_test");
+    const expired = n.expiresAt && now >= Date.parse(n.expiresAt), rs = t ? t.retrySafe : "unknown";
+    const state = n.revoked ? ["bad", "Revoked"] : expired ? ["unk", "Expired " + when(n.expiresAt)] : ["ok", "Active until " + when(n.expiresAt)];
+    const refuse = n.revoked ? "revoked" : expired ? "expired" : rs === "no" ? "not retry-safe" : rs !== "yes" ? "retry safety unknown" : "";
+    return `<tr><td class="mono">${esc(n.name)}${t && isFixture(t) ? ' <span class="tag plain">our fixture</span>' : ""}</td><td>retry-safe: ${esc(rs)}</td><td><span class="tag ${state[0]}">${state[1]}</span></td><td><span class="tag ${refuse ? "bad" : "ok"}">${refuse ? "Refuse: " + refuse : "Pay"}</span></td></tr>`;
+  }).join("") || '<tr><td colspan="4" class="mut">No names published on this log yet.</td></tr>';
 
   document.getElementById("fixwrap").hidden = fix.length === 0;
   document.getElementById("fixcount").textContent = fix.length;

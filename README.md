@@ -68,7 +68,15 @@ A buyer reads the name before paying (`npm run ens -- read <label>`): the regist
 
 First name: `spread-agent-signal-regime.x402shopper.eth`. After the first test it read `retry-safe: no` and the buyer rule answered "refuse". The seller shipped a fix, the re-test settled one payment, the name was re-issued and the same rule now answers "allow". Setup and publish transactions are in `ens.json` and HCS message 0.0.11727237 #5.
 
-Not yet shown on-chain: revoking a name, and what a resolver returns for a name after it expires.
+All three buyer outcomes were run on Sepolia on 4 Dec 2026 with a fixture name, `shopper-service-xi-fixture-retry-safe-quote.x402shopper.eth`:
+
+| State | How | Buyer rule answered |
+|---|---|---|
+| Active | published with a 24 hour expiry | allow |
+| Expired | published with a 2.4 minute expiry, read again after it passed, no transaction in between | refuse: expired |
+| Revoked | `unregister`, transactions `0x122c7b7e…70f1e16` and `0x6c51d131…12e70d1` | refuse: revoked |
+
+After expiry and after revocation the resolver still returned the old `retry-safe: yes` text record. That is why the buyer reads the registry state first and never trusts the records alone.
 
 ## Run
 ```bash
@@ -87,4 +95,4 @@ npm run demo             # terminal 2
 - A seller that charges every fresh payment is not breaking the x402 spec; the idempotency extension is optional.
 
 ## AI use
-Written with Claude Code (Anthropic) as a coding assistant, directed and reviewed by the team. `src/report.ts`, `src/report-cli.ts`, `src/policy.ts` and their tests were written with free-pi (DeepSeek V4.1 Flash) from a written spec, then reviewed.
+Written with Claude Code (Anthropic) as a coding assistant, directed and reviewed by the team. `src/report.ts`, `src/report-cli.ts`, `src/policy.ts`, `src/badge.ts` and their tests (plus `test/ens-label.test.ts`) were written with free-pi (DeepSeek V4.1 Flash) from a written spec, then reviewed.

@@ -30,7 +30,9 @@ if (cmd === "check" && a) {
   // The board learns the name from the log, so nothing about ENS is typed into the page.
   if (env.topicId) console.log("logged", await logToTopic(env.topicId, { kind: "ens_published", seller: t.seller, name: out.name, expiresAt: out.expiresAt, test: `${a}#${b}`, txs: out.txs }));
 } else if (cmd === "revoke" && a) {
-  console.log(await revokeResult(config(), a));
+  const txs = await revokeResult(config(), a);
+  console.log(txs);
+  if (env.topicId) console.log("logged", await logToTopic(env.topicId, { kind: "ens_revoked", name: `${a}.${config().parent}`, txs }));
 } else if (cmd === "read" && a) {
   const record = await readSeller(config(), a);
   console.log({ name: `${a}.${config().parent}`, record, decision: decide(record, new Date()) });
