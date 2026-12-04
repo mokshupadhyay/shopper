@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopper: x402 seller tests on Hedera</title>
+<style>
+:root{--bg:#f7f8f6;--card:#fff;--fg:#17201b;--mut:#5d6b63;--line:#dfe5e0;--ok:#0f7a4b;--okbg:#e2f4ea;--bad:#b3261e;--badbg:#fbe9e7;--unk:#7a5d00;--unkbg:#fbf1d0;--link:#0b5cad}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1411;--card:#161e1a;--fg:#e8efe9;--mut:#9aa9a0;--line:#27332c;--ok:#5fd39a;--okbg:#12301f;--bad:#ff8a80;--badbg:#3a1a17;--unk:#f0cf6a;--unkbg:#332a0c;--link:#8ec5ff;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
+h1{font-size:26px;margin:0 0 4px;letter-spacing:-.3px}h2{font-size:17px;margin:32px 0 10px}
+p{margin:0 0 10px}.mut{color:var(--mut)}a{color:var(--link)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card h3{margin:0 0 6px;font-size:15px}.big{font-size:22px;font-weight:650;margin:2px 0 8px}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.ok{color:var(--ok);background:var(--okbg)}.bad{color:var(--bad);background:var(--badbg)}.unk{color:var(--unk);background:var(--unkbg)}.fix{color:var(--mut);border:1px solid var(--line)}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--mut);font-weight:600}tr:last-child td{border-bottom:0}
+ul{margin:0;padding-left:18px}footer{margin-top:32px;font-size:13.5px}
+</style>
+</head>
+<body>
+<main>
+<h1>Shopper</h1>
+<p class="mut">An agent that pays x402 sellers as a real customer, retries, and records on Hedera whether it was charged twice. Testnet.</p>
+
+<h2>What a retry costs</h2>
+<div class="grid" id="demo"><div class="card mut">Loading from Hedera…</div></div>
+
+<h2>Seller tests</h2>
+<p class="mut">Each row is one test: pay, then repeat the same request with the same idempotency key and a fresh payment on offer. Every payment links to HashScan.</p>
+<div class="scroll"><table><thead><tr><th>Seller</th><th>Delivered</th><th>Retry-safe</th><th>Price</th><th>Settled payments</th><th>Tested (UTC)</th><th>HCS</th></tr></thead><tbody id="rows"><tr><td colspan="7" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
+
+<footer class="mut">
+<p id="src"></p>
+<ul>
+<li>Everything on this page is read live from a Hedera Consensus Service topic through the public mirror node. Nothing is stored by this site.</li>
+<li>Rows marked <span class="tag fix">fixture</span> are test sellers we run ourselves, with a known behaviour. Money paid to them is our own spend, not revenue.</li>
+<li>"Retry-safe: no" means the seller charged a second payment for a repeated request. The x402 idempotency extension is optional, so this is a fact about the seller, not a rule it broke.</li>
+<li>One test is one sample. Amounts are test HBAR.</li>
+</ul>
+</footer>
+</main>
+<script>
+const q = new URLSearchParams(location.search);
+const TOPIC = q.get("topic") || "0.0.11726902";
+const NET = q.get("net") === "mainnet" ? "mainnet" : "testnet";
+const MIRROR = NET === "mainnet" ? "https://mainnet.mirrornode.hedera.com" : "https://testnet.mirrornode.hedera.com";
+const SCAN = "https://hashscan.io/" + NET;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const txLink = (id, label) => `<a class="mono" href="${SCAN}/transaction/${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(label || id.split("@")[1])}</a>`;
+const hbar = (quote) => !quote ? "–" : quote.asset === "0.0.0" ? (Number(quote.amount) / 1e8) + " HBAR" : esc(quote.amount) + " of " + esc(quote.asset);
+
+async function messages() {
+  const out = []; let url = `/api/v1/topics/${TOPIC}/messages?limit=100&order=asc`;
+  while (url) {
+    const r = await fetch(MIRROR + url); if (!r.ok) throw new Error("mirror node answered " + r.status);
+    const j = await r.json();
+    for (const m of j.messages) { try { out.push({ seq: m.sequence_number, ts: m.consensus_timestamp, ...JSON.parse(atob(m.message)) }); } catch { /* not ours or not JSON */ } }
+    url = j.links && j.links.next;
+  }
+  return out;
+}
+
+function render(ms) {
+  const un = ms.filter((m) => m.kind === "unguarded_retry").pop(), gd = ms.filter((m) => m.kind === "guarded_retry").pop();
+  const cards = [];
+  if (un) cards.push(`<div class="card"><h3>Stock x402 client</h3><div class="big"><span class="tag bad">paid ${un.payments.filter(Boolean).length} times</span></div><p>The answer to a paid request was lost, the client retried, and the seller charged again.</p><p>${un.payments.filter(Boolean).map((p, i) => txLink(p, "payment " + (i + 1))).join(" · ")}</p><p class="mut mono">HCS message #${un.seq}</p></div>`);
+  if (gd) cards.push(`<div class="card"><h3>With Shopper's guard</h3><div class="big"><span class="tag ${gd.secondPayment ? "bad" : "ok"}">${gd.secondPayment ? "paid twice" : "paid once"}</span></div><p>Before paying again the guard asked Hedera about the first payment. Verdict: <b>${esc(gd.verdict)}</b>, so no second payment was signed.</p><p>${txLink(gd.firstPayment, "payment 1")}</p><p class="mut mono">HCS message #${gd.seq}</p></div>`);
+  document.getElementById("demo").innerHTML = cards.join("") || '<div class="card mut">No demo run logged on this topic yet.</div>';
+
+  const tests = ms.filter((m) => m.kind === "seller_test").reverse();
+  const cls = { yes: "ok", no: "bad", unknown: "unk" };
+  document.getElementById("rows").innerHTML = tests.map((t) => `<tr>
+    <td><span class="mono">${esc(t.seller)}</span>${t.fixture || /\/\/(localhost|127\.0\.0\.1)[:/]/.test(t.seller) ? ' <span class="tag fix">fixture</span>' : ""}${t.sellerName ? `<br>${esc(t.sellerName)}` : ""}</td>
+    <td>${t.delivered ? '<span class="tag ok">yes</span>' : '<span class="tag bad">no</span>'}${t.latencyMs ? `<br><span class="mut mono">${t.latencyMs} ms</span>` : ""}</td>
+    <td><span class="tag ${cls[t.retrySafe] || "unk"}">${esc(t.retrySafe)}</span>${t.idempotencyAdvertised ? "" : '<br><span class="mut">not advertised</span>'}</td>
+    <td>${hbar(t.quote)}${t.priceChangedOnRetry ? '<br><span class="tag bad">changed on retry</span>' : ""}</td>
+    <td>${t.payments.map((p) => txLink(p)).join("<br>") || "–"}</td>
+    <td class="mono">${esc(String(t.testedAt).slice(0, 16).replace("T", " "))}</td>
+    <td><a class="mono" href="${SCAN}/topic/${TOPIC}" target="_blank" rel="noopener">#${t.seq}</a></td></tr>`).join("") || '<tr><td colspan="7" class="mut">No seller tests logged on this topic yet.</td></tr>';
+  document.getElementById("src").innerHTML = `Source: HCS topic <a href="${SCAN}/topic/${TOPIC}" target="_blank" rel="noopener">${TOPIC}</a> on Hedera ${NET}, ${ms.length} messages read at ${new Date().toISOString().slice(11, 19)} UTC. Refreshes every 20 s.`;
+}
+async function tick() { try { render(await messages()); } catch (e) { document.getElementById("src").textContent = "Could not read Hedera: " + e.message; } }
+tick(); setInterval(tick, 20000);
+</script>
+</body>
+</html>

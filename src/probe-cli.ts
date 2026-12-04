@@ -12,7 +12,9 @@ const b = env.buyer();
 const buyer = createBuyer({ accountId: b.id, privateKey: b.key, network: env.network, ledger: fileLedger(), salt: "probe" });
 const result = await probeSeller(url, { buyer, fetchTx: mirrorFetcher(mirrorNodeUrlForNetwork(env.network)) });
 console.log(JSON.stringify(result, null, 1));
+// Our own fixture sellers say so on /health. That label travels with the result, so they are never shown as real sellers.
+const fixture = await fetch(new URL("/health", url)).then((r) => r.json()).then((j: { fixture?: boolean }) => j.fixture === true).catch(() => false);
 if (env.topicId) {
-  const r = await logToTopic(env.topicId, { kind: "seller_test", ...result });
+  const r = await logToTopic(env.topicId, { kind: "seller_test", fixture, ...result });
   console.log(`logged to HCS topic ${env.topicId} #${r.sequence}`);
 }

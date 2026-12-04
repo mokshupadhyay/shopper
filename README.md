@@ -43,6 +43,9 @@ Checked against our two fixture sellers, whose behaviour we know (4 Dec 2026, te
 
 Two fixtures is a check that the test reads the truth correctly, not a survey of real sellers.
 
+## Results board
+`web/index.html` is a single static page. It reads the HCS topic from the public Hedera mirror node in the browser and shows the retry demo and every seller test, each payment linked to HashScan. It has no backend and stores nothing, so what it shows is what is on Hedera. Open it locally with `python3 -m http.server -d web 4173`. Use `?topic=0.0.x` to point it at another topic.
+
 ## Run
 ```bash
 npm i
