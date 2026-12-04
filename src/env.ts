@@ -8,7 +8,13 @@ function need(name: string): string {
 
 export const env = {
   network: process.env.HEDERA_NETWORK ?? "hedera:testnet",
-  buyer: () => ({ id: need("BUYER_ACCOUNT_ID"), key: need("BUYER_PRIVATE_KEY") }),
+  // The account that pays sellers and writes the log. Shopper's own agent account when set (see scripts/setup-agent.ts),
+  // otherwise the developer account.
+  buyer: () => process.env.AGENT_ACCOUNT_ID
+    ? { id: need("AGENT_ACCOUNT_ID"), key: need("AGENT_PRIVATE_KEY") }
+    : { id: need("BUYER_ACCOUNT_ID"), key: need("BUYER_PRIVATE_KEY") },
+  agentFee: () => ({ id: need("AGENT_FEE_ACCOUNT_ID"), key: need("AGENT_FEE_PRIVATE_KEY") }),
+  testFeeTinybars: process.env.TEST_FEE_TINYBARS ?? "100000000",
   sellerId: () => need("SELLER_ACCOUNT_ID"),
   facilitator: () => ({ id: need("FACILITATOR_ACCOUNT_ID"), key: need("FACILITATOR_PRIVATE_KEY") }),
   sellerPort: Number(process.env.SELLER_PORT ?? 4021),
