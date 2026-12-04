@@ -1,10 +1,12 @@
 // Usage: npm run probe -- <seller url> [--post '<json body>']
 // Tests one x402 seller with real testnet payments and logs the result to HCS.
 import { mirrorNodeUrlForNetwork } from "@x402/hedera";
+import ensConfig from "../ens.json" with { type: "json" };
 import { createBuyer, fileLedger } from "./buyer.js";
 import { env } from "./env.js";
 import { mirrorFetcher } from "./guard.js";
 import { logToTopic } from "./hcs.js";
+import { publishResult, sellerLabel, type EnsConfig } from "./ens.js";
 import { probeSeller } from "./probe.js";
 
 const url = process.argv[2];
@@ -20,4 +22,11 @@ const fixture = await fetch(new URL("/health", url)).then((r) => r.json()).then(
 if (env.topicId) {
   const r = await logToTopic(env.topicId, { kind: "seller_test", fixture, ...result });
   console.log(`logged to HCS topic ${env.topicId} #${r.sequence}`);
+  // Keep the seller's ENS name in step with its latest test, so a buyer never reads an out-of-date verdict.
+  if (!fixture && process.env.ENS_PRIVATE_KEY) {
+    const hcs = `${env.topicId}#${r.sequence}`;
+    const out = await publishResult(ensConfig as EnsConfig, sellerLabel(result.seller), { retrySafe: result.retrySafe, delivered: result.delivered, testedAt: result.testedAt, seller: result.seller, hcs }, new Date(Date.now() + 24 * 60 * 60 * 1000));
+    await logToTopic(env.topicId, { kind: "ens_published", seller: result.seller, name: out.name, expiresAt: out.expiresAt, test: hcs, txs: out.txs });
+    console.log(`ENS ${out.name} updated: ${result.retrySafe}`);
+  }
 }
