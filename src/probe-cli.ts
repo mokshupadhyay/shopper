@@ -8,13 +8,15 @@ import { mirrorFetcher } from "./guard.js";
 import { logToTopic } from "./hcs.js";
 import { publishResult, sellerLabel, type EnsConfig } from "./ens.js";
 import { probeSeller } from "./probe.js";
+import { hederaGate } from "./spend.js";
 
 const url = process.argv[2];
 if (!url) throw new Error("usage: npm run probe -- <seller url> [--post '<json body>']");
 const post = process.argv.indexOf("--post"), body = post > 0 ? process.argv[post + 1] : undefined;
 if (body !== undefined) JSON.parse(body); // fail early on a typo, before any payment
 const b = env.buyer();
-const buyer = createBuyer({ accountId: b.id, privateKey: b.key, network: env.network, ledger: fileLedger(), salt: "probe", extraAssets: env.extraAssets });
+const buyer = createBuyer({ accountId: b.id, privateKey: b.key, network: env.network, ledger: fileLedger(), salt: "probe", extraAssets: env.extraAssets,
+  daily: hederaGate(mirrorNodeUrlForNetwork(env.network), b.id, env.dailyLimits(), env.ownAccounts()) });
 const result = await probeSeller(url, { buyer, fetchTx: mirrorFetcher(mirrorNodeUrlForNetwork(env.network)), network: env.network }, body === undefined ? {} : { body });
 console.log(JSON.stringify(result, null, 1));
 // Our own fixture sellers say so on /health. That label travels with the result, so they are never shown as real sellers.

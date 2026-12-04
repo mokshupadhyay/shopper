@@ -4,6 +4,7 @@ import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
 import { PrivateKey, Transaction, createClientHederaSigner, mirrorNodeUrlForNetwork } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/client";
 import { mirrorFetcher, reconcileAll, requestKey, type FetchTx, type Verdict } from "./guard.js";
+import type { DailyGate } from "./spend.js";
 
 export interface Ledger { get(key: string): string[]; add(key: string, txId: string): void }
 
@@ -37,7 +38,7 @@ export function requestInit(request: PaidRequest = {}, idempotencyKey?: string):
   return { method: request.method ?? (request.body !== undefined ? "POST" : "GET"), headers, ...(request.body !== undefined ? { body: request.body } : {}) };
 }
 
-export function createBuyer(o: { accountId: string; privateKey: string; network: string; ledger: Ledger; salt: string; fetchTx?: FetchTx; maxTinybarsPerPayment?: string; extraAssets?: AllowedAsset[] }): Buyer {
+export function createBuyer(o: { accountId: string; privateKey: string; network: string; ledger: Ledger; salt: string; fetchTx?: FetchTx; maxTinybarsPerPayment?: string; extraAssets?: AllowedAsset[]; daily?: DailyGate }): Buyer {
   const signer = createClientHederaSigner(o.accountId, PrivateKey.fromStringECDSA(o.privateKey), { network: o.network });
   let lastTx: string | undefined;
   const network = o.network as `${string}:${string}`;
@@ -46,9 +47,16 @@ export function createBuyer(o: { accountId: string; privateKey: string; network:
     schemes: [{ network, client: new ExactHederaScheme(signer) }],
     spendControls: { allowedAssets: [{ network, asset: "0.0.0", maxAmountPerPayment: o.maxTinybarsPerPayment ?? "100000000" }, ...(o.extraAssets ?? []).map((a) => ({ network, ...a }))] },
   });
+  // Daily limit, checked before anything is signed. A refusal stops the payment, so nothing is sent.
+  const daily = o.daily;
+  if (daily) client.onBeforePaymentCreation(async ({ selectedRequirements: r }) => {
+    const why = await daily.refuse(r.asset, r.amount);
+    return why ? { abort: true as const, reason: why } : undefined;
+  });
   // The transaction id is fixed when the payment is signed, before anything is sent. Record it then,
   // so a crash or a lost response after this point still leaves a trail to reconcile.
-  client.onAfterPaymentCreation(async ({ paymentPayload }) => {
+  client.onAfterPaymentCreation(async ({ paymentPayload, selectedRequirements }) => {
+    daily?.signed(selectedRequirements.asset, selectedRequirements.amount);
     const b64 = (paymentPayload.payload as { transaction?: string }).transaction;
     lastTx = b64 ? Transaction.fromBytes(Buffer.from(b64, "base64")).transactionId?.toString() : undefined;
   });
