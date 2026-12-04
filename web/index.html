@@ -36,7 +36,7 @@ p{margin:0}a{color:var(--link)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .stat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
 .stat b{display:block;font-family:"Space Grotesk",sans-serif;font-size:34px;line-height:1.1;letter-spacing:-.02em}
-.stat.bad b{color:var(--bad)}.stat span{font-size:14px;color:var(--mut)}
+.stat.bad b{color:var(--bad)}.stat.ok b{color:var(--ok)}.stat span{font-size:14px;color:var(--mut)}
 .sec{display:flex;flex-direction:column;gap:16px}
 .sec>p{max-width:68ch;color:var(--mut)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
@@ -178,14 +178,19 @@ function render(ms) {
   // Latest result per real seller, newest first.
   const latest = [...new Map(real.map((t) => [t.seller, t])).values()].reverse();
   const runs = (seller) => real.filter((t) => t.seller === seller).length;
+  // The run before the latest one, when its verdict was different: shows a seller that changed after being tested.
+  const before = (t) => real.filter((x) => x.seller === t.seller && x !== t && x.retrySafe !== t.retrySafe).pop();
+  const ensOf = (seller) => ms.filter((m) => m.kind === "ens_published" && m.seller === seller).pop();
+  const everTwice = latest.filter((t) => real.some((x) => x.seller === t.seller && x.retrySafe === "no"));
+  const fixed = everTwice.filter((t) => t.retrySafe === "yes");
   const un = ms.filter((m) => m.kind === "unguarded_retry").pop(), gd = ms.filter((m) => m.kind === "guarded_retry").pop();
   const payCount = tests.reduce((n, t) => n + t.payments.length, 0) + (un ? un.payments.filter(Boolean).length : 0) + (gd ? 1 : 0);
 
   document.getElementById("stats").innerHTML = [
     ["", latest.length, latest.length === 1 ? "outside seller tested" : "outside sellers tested"],
-    ["bad", latest.filter((t) => t.retrySafe === "no").length, "charged twice on a retry"],
+    ["bad", everTwice.length, "charged twice on a retry"],
+    ["ok", fixed.length, "fixed it and passed a re-test"],
     ["", payCount, "payments checked on Hedera"],
-    ["", ms.length, "entries in the public log"],
   ].map(([c, n, l]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join("");
 
   const cards = [];
@@ -199,6 +204,7 @@ function render(ms) {
 
   document.getElementById("sellers").innerHTML = latest.map((t) => {
     const [cls, label] = verdict[t.retrySafe] || verdict.unknown; let host = t.seller, path = "";
+    const prev = before(t), ens = ensOf(t.seller);
     try { const u = new URL(t.seller); host = u.hostname; path = u.pathname + u.search; } catch { /* keep raw */ }
     return `<article class="seller ${cls}">
       <div class="name">${esc(host)} <small>${esc(path)}</small></div>
@@ -210,7 +216,8 @@ function render(ms) {
         <div><dt>Idempotency advertised</dt><dd>${t.idempotencyAdvertised ? "Yes" : "No"}</dd></div>
         <div><dt>Tested</dt><dd>${when(t.testedAt)}${runs(t.seller) > 1 ? `, ${runs(t.seller)} runs` : ""}</dd></div>
         <div><dt>Public log entry</dt><dd>${logLink(t)}</dd></div>
-        ${t.ens ? `<div><dt>ENS name</dt><dd class="mono">${esc(t.ens)}</dd></div>` : ""}
+        ${prev ? `<div><dt>Before the fix</dt><dd><span class="tag ${(verdict[prev.retrySafe] || verdict.unknown)[0]}">${(verdict[prev.retrySafe] || verdict.unknown)[1]}</span><br><span class="mut" style="font-size:13.5px">${when(prev.testedAt)} · ${prev.payments.map((p, i) => txLink(p, "payment " + (i + 1))).join(" · ")}</span></dd></div>` : ""}
+        ${ens ? `<div><dt>ENS name (expires ${when(ens.expiresAt)})</dt><dd class="mono">${esc(ens.name)}</dd></div>` : ""}
         ${t.requestedBy ? `<div><dt>Test paid for by</dt><dd class="mono">${esc(t.requestedBy)}</dd></div>` : ""}
       </dl></article>`;
   }).join("") || '<div class="skel">No outside seller tested on this log yet.</div>';

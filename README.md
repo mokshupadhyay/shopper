@@ -61,6 +61,15 @@ npm run request-test -- https://shopper-service-xi.vercel.app https://your-selle
 
 Two fixture sellers run on the same host for trying it out: `/fixture/charges-again/quote` and `/fixture/retry-safe/quote` (0.01 HBAR). The retry-safe fixture keeps its served keys in memory, so it can forget them when the host restarts.
 
+## Results as ENSv2 names (Sepolia)
+Shopper owns `x402shopper.eth` on the ENSv2 Sepolia deployment, with its own registry (`0x659C1ef0E33D2a3d4BaD640b45040572a8e4F9CB`) and its own permissioned resolver (`0xFf7Ef75D3c087E7f5aF029990a5e6dFC157Cd7FA`). Each tested seller gets a subname that carries the result as text records and expires after 24 hours, so an old result stops being a promise by itself. A failed re-test unregisters the name.
+
+A buyer reads the name before paying (`npm run ens -- read <label>`): the registry state first, then the records, then the rule in `src/policy.ts`. It refuses a seller whose name is missing, expired, revoked or not retry-safe.
+
+First name: `spread-agent-signal-regime.x402shopper.eth`. After the first test it read `retry-safe: no` and the buyer rule answered "refuse". The seller shipped a fix, the re-test settled one payment, the name was re-issued and the same rule now answers "allow". Setup and publish transactions are in `ens.json` and HCS message 0.0.11727237 #5.
+
+Not yet shown on-chain: revoking a name, and what a resolver returns for a name after it expires.
+
 ## Run
 ```bash
 npm i

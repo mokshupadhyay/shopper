@@ -14,7 +14,8 @@
     "service": "tsx src/index.ts",
     "request-test": "tsx src/request-test.ts",
     "report": "tsx src/report-cli.ts",
-    "setup:ens": "tsx scripts/setup-ens-wallet.ts"
+    "setup:ens": "tsx scripts/setup-ens-wallet.ts",
+    "ens": "tsx src/ens-cli.ts"
   },
   "keywords": [],
   "author": "",
