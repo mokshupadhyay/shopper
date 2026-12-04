@@ -18,12 +18,32 @@ Source: the recording at https://youtube.com/live/r5LvGGjNU3w, read from its aut
   - How we use this: our name only tells a buyer what our test found. It does not make a seller safe. Keep saying "test result". Never say "guarantee", "safe seller" or "verified seller".
 - Slides in the agent half listed the records ENS expects on an agent's name: description, `agent-context`, `agent-endpoint[...]` (ENSIP-26). `x402shopper.eth` now carries these.
 
+## What the organiser said at the opening ceremony (3 Dec)
+
+Source: the recording at https://www.youtube.com/watch?v=Yyd6BGh3c-E, read from its YouTube transcript.
+
+- The demo video is required and at most 4 minutes. Editing, cutting and switching tabs are allowed. Make it clear it is your project, how it works and what matters.
+- AI tools are allowed; you must explain how you used them.
+- At submission you choose a judging track: partner prizes only (reviewed by the sponsors, no call), or finalist judging (round 1 reviewed without a call, round 2 a live Zoom call on Monday 7 Dec at 12:00 ET where the team demos and answers questions).
+- Partner prizes: each sponsor reviews everyone who applied for its prize. "The more details you submit in your description, the better your odds": say exactly how each sponsor's technology is used.
+- To be a finalist: the repo must be auditable (he named pull requests, a branch for changes and small commits), and the project must be deployed so "somebody should be able to use what you built without needing anything from you". Up to 10 finalists: 7 from scratch, 3 continuity.
+  - How we use this: the board has a free "Try it yourself" button (no wallet). Show it in the video.
+
+## What the x402 workshop said (2 Dec, Kevin Jones, BuidlGuidl)
+
+Source: https://www.youtube.com/watch?v=-otwPFy2JX4, read from its YouTube transcript. The speaker is not a judge, as far as we know.
+
+- His summary: "pay with x402, trust with ERC-8004".
+- He said one reason people do not give an AI a wallet is that "they don't know that the agent's actually paying someone reliable". That is the problem Shopper works on; it is a fair line to open the video with, in our own words.
+- His demo buyer had three guard rails: a limit per payment, a limit per day, and a list of allowed sellers. Shopper's buyer has a limit per payment and the ENS check on the seller. It has no limit per day.
+- The talk did not mention retries, duplicate charges or idempotency at all.
+
 ## Script (about 3 minutes)
 
 | Time | On screen | Say |
 |---|---|---|
 | 0:00 to 0:20 | Board headline | "When an AI agent pays for something and the answer gets lost, it retries. If the seller treats that as a new order, the agent pays twice. Shopper finds out which sellers do that." |
-| 0:20 to 0:50 | The two receipts | "Same request, same lost answer. A standard x402 client pays twice. With our guard it asks Hedera first: the first payment already settled, so it does not pay again." |
+| 0:20 to 0:50 | The two receipts, then click "Try it yourself" on the board | "Same request, same lost answer. A standard x402 client pays twice. With our guard it asks Hedera first: the first payment already settled, so it does not pay again." |
 | 0:50 to 1:30 | Seller cards, then the "Every test we ran" table | "We did not test our own code. We bought from other teams' agents at this hackathon, with their consent. Most charged twice on the first try. Several fixed it, some within minutes, and passed a re-test. Every payment is a link you can check on Hedera." |
 | 1:30 to 2:10 | `x402shopper.eth` records, then `npm run ens -- buy` on a revoked name and on a valid one | "Shopper has its own ENS name, in its own ENSv2 registry. The name says what the agent does and where to reach it. Each tested seller is a subname that carries the test result and expires after a day. Before paying, a buyer reads it. This one is revoked: the buyer refuses and signs nothing. This one is current: it pays. The name is a test result, not a promise about the seller." |
 | 2:10 to 2:35 | Income tile and the history table | "Teams pay one HBAR for a test through x402. These paid tests came from outside accounts. One was an arranged swap, and the board labels it that way." |
