@@ -14,7 +14,7 @@ import { env } from "./env.js";
 import { localFacilitator } from "./facilitator.js";
 import { mirrorFetcher } from "./guard.js";
 import { logToTopic } from "./hcs.js";
-import { probeSeller } from "./probe.js";
+import { parseQuote, probeSeller, type Quote } from "./probe.js";
 
 const RESULT_TTL_MS = 24 * 60 * 60 * 1000; // how long a result stands, on ENS and on the badge
 const MAX_SELLER_PRICE_TINYBARS = "25000000"; // Shopper will not pay a seller more than 0.25 HBAR per call during a test
@@ -30,6 +30,19 @@ export function checkSellerUrl(raw: unknown, allowLocal = false): URL {
   const isPrivate = h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.includes(":");
   if (isPrivate && !allowLocal) throw new Error("url must be a public host");
   return u;
+}
+
+/**
+ * Can Shopper afford to test this seller? Checked before the customer is asked to pay, so nobody pays 1 HBAR
+ * for a test that would stop at the seller's price. `caps` maps an asset id to the most Shopper pays per call.
+ */
+export function checkSellerQuote(status: number, quote: Quote | null, network: string, caps: Record<string, string>): void {
+  if (status !== 402) throw new Error(`seller answered ${status} without asking for payment; an x402 seller should answer 402`);
+  if (!quote) throw new Error("seller's 402 has no readable PAYMENT-REQUIRED header (x402 v2)");
+  if (quote.network !== network) throw new Error(`seller does not offer ${network}`);
+  const cap = caps[quote.asset];
+  if (cap === undefined) throw new Error(`seller charges in asset ${quote.asset}, which Shopper does not pay in`);
+  if (!/^\d+$/.test(quote.amount) || BigInt(quote.amount) > BigInt(cap)) throw new Error(`seller's price (${quote.amount} of ${quote.asset}) is above Shopper's limit per call (${cap})`);
 }
 
 /** Who paid for this request: the account debited in the x402 payment the client sent. */
@@ -89,8 +102,14 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   });
 
   // Reject a bad seller url before asking for money, so nobody pays for a test that cannot run.
-  app.get("/test", (req, res, next) => {
-    try { checkSellerUrl(req.query.url, o.allowLocalSellers); next(); } catch (e) { res.status(400).json({ error: (e as Error).message }); }
+  const caps: Record<string, string> = { "0.0.0": MAX_SELLER_PRICE_TINYBARS, ...Object.fromEntries(env.extraAssets.map((a) => [a.asset, a.maxAmountPerPayment])) };
+  app.get("/test", async (req, res, next) => {
+    try {
+      const target = checkSellerUrl(req.query.url, o.allowLocalSellers);
+      const unpaid = await fetch(target, { signal: AbortSignal.timeout(15_000) }).catch(() => { throw new Error("seller did not answer within 15 s"); });
+      checkSellerQuote(unpaid.status, parseQuote(unpaid.headers.get("payment-required"), env.network), env.network, caps);
+      next();
+    } catch (e) { res.status(400).json({ error: (e as Error).message }); }
   });
 
   app.use(paymentMiddleware({

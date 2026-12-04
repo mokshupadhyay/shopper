@@ -34,7 +34,7 @@ Accounts: buyer `0.0.11714007`, fixture seller `0.0.11726896`, facilitator (fee 
 ## The seller test
 `npm run probe -- <seller url>` buys from an x402 seller as a real customer, then repeats the same request with the same idempotency key and a fresh payment on offer. It records whether the buyer was charged a second time, and logs the result to the HCS topic.
 
-Sellers that take a JSON POST are tested with `npm run probe -- <seller url> --post '<json body>'`; the same body goes out on every call and is never logged. The buyer pays in HBAR, or in testnet USDC (`0.0.429274`) up to 0.05 USDC per payment once `npm run setup:usdc` has associated the agent account with the token. No USDC seller has been tested yet.
+Sellers that take a JSON POST are tested with `npm run probe -- <seller url> --post '<json body>'`; the same body goes out on every call and is never logged. The buyer pays in HBAR, or in testnet USDC (`0.0.429274`) up to 0.05 USDC per payment once `npm run setup:usdc` has associated the agent account with the token. First USDC seller tested on 4 Dec 2026: Rhizo, an LLM inference seller (HCS `0.0.11727237` #17).
 
 Checked against our two fixture sellers, whose behaviour we know (4 Dec 2026, testnet):
 
@@ -99,6 +99,9 @@ npm run demo             # terminal 2
 - Testnet only. Amounts are test HBAR.
 - The guard only helps a buyer that uses it, and it only knows about payments recorded in its own local ledger.
 - A seller that charges every fresh payment is not breaking the x402 spec; the idempotency extension is optional.
+- The hosted `/test` only tests GET sellers. POST sellers are tested from the command line.
+- Shopper pays a seller at most 0.25 HBAR (or 0.05 testnet USDC) per call. A dearer seller is refused with a 400 before the customer is asked to pay.
+- The customer's fee settles after the test has run. If that settlement fails, Shopper has already paid the seller (at most 0.5 HBAR) and absorbs it.
 
 ## AI use
 Written with Claude Code (Anthropic) as a coding assistant, directed and reviewed by the team. `src/report.ts`, `src/report-cli.ts`, `src/policy.ts`, `src/badge.ts`, `src/seller-kit.ts` and their tests (plus `test/ens-label.test.ts` and `docs/FIX_DOUBLE_CHARGE.md`) were written with free-pi (DeepSeek V4.1 Flash) from a written spec, then reviewed.
