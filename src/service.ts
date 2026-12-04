@@ -9,7 +9,8 @@ import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import ensConfig from "../ens.json" with { type: "json" };
 import { badgeSvg } from "./badge.js";
 import { createBuyer, type Ledger } from "./buyer.js";
-import { publishResult, sellerLabel, type EnsConfig } from "./ens.js";
+import { agentRecords } from "./agent-profile.js";
+import { publicClient, publishResult, sellerLabel, type EnsConfig } from "./ens.js";
 import { env } from "./env.js";
 import { localFacilitator } from "./facilitator.js";
 import { mirrorFetcher } from "./guard.js";
@@ -75,7 +76,7 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   app.get("/", (_req, res) => res.json({
     name: "Shopper", what: "Pays an x402 seller as a real customer, repeats the request, and records on Hedera whether the retry was charged twice.",
     test: { method: "GET", path: "/test?url=<your x402 seller url>", priceTinybars: env.testFeeTinybars, asset: "HBAR", network: env.network, payTo: agent.id },
-    fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], demo: "GET /demo?seller=charges-again|retry-safe (free: runs the test on our own fixture seller)", limits: "GET /limits (free: what the agent may spend and has spent in the last 24 hours)", hcsTopic: env.topicId ?? null,
+    fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], demo: "GET /demo?seller=charges-again|retry-safe (free: runs the test on our own fixture seller)", limits: "GET /limits (free: what the agent may spend and has spent in the last 24 hours)", agent: "GET /agent (free: Shopper's own ENS records, read from Sepolia)", hcsTopic: env.topicId ?? null,
   }));
   // A badge for a seller's README, drawn from the latest logged test of that seller. Free.
   app.get("/badge", async (req, res) => {
@@ -94,6 +95,21 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
     const expired = latest ? Date.now() - Date.parse(latest.testedAt) > RESULT_TTL_MS : false;
     res.set("content-type", "image/svg+xml").set("cache-control", "public, max-age=300")
       .send(badgeSvg(latest ? { retrySafe: latest.retrySafe, testedAt: latest.testedAt, expired } : { retrySafe: "unknown", testedAt: "" }));
+  });
+
+  // Shopper's own ENS name: the ENSIP-26 records that say what this agent is and where to reach it, read from Sepolia.
+  // Free. Kept for a minute, so page loads on the board do not each go to the RPC.
+  let agentName: { at: number; body: object } | null = null;
+  app.get("/agent", async (_req, res) => {
+    res.set("access-control-allow-origin", "*");
+    try {
+      if (!agentName || Date.now() - agentName.at > 60_000) {
+        const cfg = ensConfig as EnsConfig, pub = publicClient(), keys = Object.keys(agentRecords(cfg.parent, env.topicId ?? ""));
+        const values = await Promise.all(keys.map((key) => pub.getEnsText({ name: cfg.parent, key })));
+        agentName = { at: Date.now(), body: { name: cfg.parent, chain: "sepolia", registry: cfg.registry, resolver: cfg.resolver, records: Object.fromEntries(keys.map((k, i) => [k, values[i] ?? null])), readAt: new Date().toISOString() } };
+      }
+      res.json(agentName.body);
+    } catch (e) { res.status(503).json({ error: "could not read the name from Sepolia", detail: (e as Error).message.slice(0, 200) }); }
   });
 
   app.get("/health", (_req, res) => res.json({ ok: true, fixture: true })); // fixture: true = sellers under /fixture are ours
