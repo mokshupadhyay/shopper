@@ -47,7 +47,8 @@ ul{margin:0;padding-left:18px}footer{margin-top:32px;font-size:13.5px}
 </main>
 <script>
 const q = new URLSearchParams(location.search);
-const TOPIC = q.get("topic") || "0.0.11726902";
+// Two topics: the first runs were logged from the developer account, later ones from the agent's own account.
+const TOPICS = (q.get("topic") || "0.0.11726902,0.0.11727237").split(",");
 const NET = q.get("net") === "mainnet" ? "mainnet" : "testnet";
 const MIRROR = NET === "mainnet" ? "https://mainnet.mirrornode.hedera.com" : "https://testnet.mirrornode.hedera.com";
 const SCAN = "https://hashscan.io/" + NET;
@@ -56,14 +57,15 @@ const txLink = (id, label) => `<a class="mono" href="${SCAN}/transaction/${encod
 const hbar = (quote) => !quote ? "–" : quote.asset === "0.0.0" ? (Number(quote.amount) / 1e8) + " HBAR" : esc(quote.amount) + " of " + esc(quote.asset);
 
 async function messages() {
-  const out = []; let url = `/api/v1/topics/${TOPIC}/messages?limit=100&order=asc`;
+  const out = [];
+  for (const topic of TOPICS) { let url = `/api/v1/topics/${encodeURIComponent(topic)}/messages?limit=100&order=asc`;
   while (url) {
     const r = await fetch(MIRROR + url); if (!r.ok) throw new Error("mirror node answered " + r.status);
     const j = await r.json();
-    for (const m of j.messages) { try { out.push({ seq: m.sequence_number, ts: m.consensus_timestamp, ...JSON.parse(atob(m.message)) }); } catch { /* not ours or not JSON */ } }
+    for (const m of j.messages) { try { out.push({ seq: m.sequence_number, topic, ts: m.consensus_timestamp, ...JSON.parse(atob(m.message)) }); } catch { /* not ours or not JSON */ } }
     url = j.links && j.links.next;
-  }
-  return out;
+  } }
+  return out.sort((a, b) => Number(a.ts) - Number(b.ts));
 }
 
 function render(ms) {
@@ -82,8 +84,8 @@ function render(ms) {
     <td>${hbar(t.quote)}${t.priceChangedOnRetry ? '<br><span class="tag bad">changed on retry</span>' : ""}</td>
     <td>${t.payments.map((p) => txLink(p)).join("<br>") || "–"}</td>
     <td class="mono">${esc(String(t.testedAt).slice(0, 16).replace("T", " "))}</td>
-    <td><a class="mono" href="${SCAN}/topic/${TOPIC}" target="_blank" rel="noopener">#${t.seq}</a></td></tr>`).join("") || '<tr><td colspan="7" class="mut">No seller tests logged on this topic yet.</td></tr>';
-  document.getElementById("src").innerHTML = `Source: HCS topic <a href="${SCAN}/topic/${TOPIC}" target="_blank" rel="noopener">${TOPIC}</a> on Hedera ${NET}, ${ms.length} messages read at ${new Date().toISOString().slice(11, 19)} UTC. Refreshes every 20 s.`;
+    <td><a class="mono" href="${SCAN}/topic/${esc(t.topic)}" target="_blank" rel="noopener">#${t.seq}</a></td></tr>`).join("") || '<tr><td colspan="7" class="mut">No seller tests logged on this topic yet.</td></tr>';
+  document.getElementById("src").innerHTML = `Source: HCS ${TOPICS.length > 1 ? "topics" : "topic"} ${TOPICS.map((t) => `<a href="${SCAN}/topic/${esc(t)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" and ")} on Hedera ${NET}, ${ms.length} messages read at ${new Date().toISOString().slice(11, 19)} UTC. Refreshes every 20 s.`;
 }
 async function tick() { try { render(await messages()); } catch (e) { document.getElementById("src").textContent = "Could not read Hedera: " + e.message; } }
 tick(); setInterval(tick, 20000);
