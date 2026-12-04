@@ -4,14 +4,16 @@
 //   npm run ens -- publish <topicId> <seq> [hrs] publish a logged seller test as an expiring subname (default 24 h)
 //   npm run ens -- revoke <sellerLabel>          revoke a published result
 //   npm run ens -- read <sellerLabel>            what a buyer sees, and whether it would pay
+//   npm run ens -- profile                       write the agent's own records (ENSIP-26) on the parent name, then read them back
 //   npm run ens -- buy <seller url>              a buyer that resolves the seller's name first and pays only if allowed
 import { parseAbi } from "viem";
-import { ENSV2, loadConfig, publicClient, publishResult, readSeller, revokeResult, sellerLabel, setupParent } from "./ens.js";
+import { ENSV2, loadConfig, publicClient, publishResult, readSeller, revokeResult, sellerLabel, setParentRecords, setupParent } from "./ens.js";
 import { createBuyer } from "./buyer.js";
 import { env } from "./env.js";
 import { logToTopic } from "./hcs.js";
 import { decide } from "./policy.js";
 import { loadTest } from "./report-cli.js";
+import { agentRecords } from "./agent-profile.js";
 
 const [cmd, a, b, c] = process.argv.slice(2);
 const config = () => { const x = loadConfig(); if (!x) throw new Error("no ens.json; run setup first"); return x; };
@@ -38,6 +40,10 @@ if (cmd === "check" && a) {
 } else if (cmd === "read" && a) {
   const record = await readSeller(config(), a);
   console.log({ name: `${a}.${config().parent}`, record, decision: decide(record, new Date()) });
+} else if (cmd === "profile") {
+  const records = agentRecords(config().parent, env.topicId ?? "");
+  console.log("tx", await setParentRecords(config(), records));
+  for (const key of Object.keys(records)) console.log(key, "=>", (await publicClient().getEnsText({ name: config().parent, key }))?.slice(0, 90));
 } else if (cmd === "buy" && a) {
   const label = sellerLabel(a), name = `${label}.${config().parent}`;
   const record = await readSeller(config(), label), decision = decide(record, new Date());
@@ -51,6 +57,6 @@ if (cmd === "check" && a) {
     console.log(`PAID  HTTP ${res.status}, payment ${txId ?? "(none)"}`);
   }
 } else {
-  console.error("usage: check <label> | setup <label> | publish <topicId> <seq> [hours] | revoke <sellerLabel> | read <sellerLabel> | buy <seller url>");
+  console.error("usage: check <label> | setup <label> | publish <topicId> <seq> [hours] | revoke <sellerLabel> | read <sellerLabel> | profile | buy <seller url>");
   process.exit(1);
 }

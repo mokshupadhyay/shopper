@@ -133,6 +133,12 @@ export async function publishResult(config: EnsConfig, label: string, r: { retry
   return { name, expiresAt: expiresAt.toISOString(), txs };
 }
 
+/** Sets text records on the parent name itself, e.g. the ENSIP-26 agent records that say what this agent is and where to reach it. */
+export async function setParentRecords(config: EnsConfig, records: Record<string, string>): Promise<Hex> {
+  const calls = Object.entries(records).map(([k, v]) => encodeFunctionData({ abi: resolverAbi, functionName: "setText", args: [dns(config.parent), k, v] }));
+  return (await send({ address: config.resolver, abi: resolverAbi, functionName: "multicall", args: [calls] })).hash;
+}
+
 /** Revokes a result: marks it revoked, then unregisters the name so its on-chain state is no longer REGISTERED. */
 export async function revokeResult(config: EnsConfig, label: string): Promise<Hex[]> {
   const name = `${label}.${config.parent}`;
