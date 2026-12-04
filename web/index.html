@@ -67,6 +67,7 @@ table{border-collapse:collapse;width:100%;min-width:720px;font-size:14.5px}
 th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:12.5px;color:var(--mut);font-weight:600}tr:last-child td{border-bottom:0}
 details summary{cursor:pointer;color:var(--mut);font-size:15px;margin-bottom:10px}
+pre.ctx{margin:0;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace}
 .try{display:flex;flex-wrap:wrap;gap:10px}.btn{font:inherit;font-weight:600;padding:10px 16px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}.btn[disabled]{opacity:.5;cursor:wait}
 .cta{background:var(--ink);color:var(--bg);border-radius:16px;padding:26px 26px;display:flex;flex-direction:column;gap:14px}
 .cta p{color:inherit;opacity:.82;max-width:64ch}.cta a{color:inherit}
@@ -126,6 +127,9 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
   <h2>What a buyer reads before paying</h2>
   <p>Every result is also an ENSv2 name on Sepolia, under <span class="mono">x402shopper.eth</span>. The name expires by itself, and a failed re-test revokes it. A buyer agent resolves the name and refuses to pay when it is missing, expired, revoked or not retry-safe.</p>
   <div class="scroll"><table><thead><tr><th>Name</th><th>Says</th><th>State right now</th><th>Buyer's decision</th></tr></thead><tbody id="names"><tr><td colspan="4" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
+  <h3 style="margin:28px 0 6px">Shopper's own name</h3>
+  <p>The agent has an ENS name as well. Its records say what it does and where to reach it, in the format ENS proposes for agents (ENSIP-26), so another agent can find Shopper from the name alone. Read live from Sepolia.</p>
+  <div id="agent" class="mut" aria-live="polite">Loading from Sepolia…</div>
 </section>
 
 <section class="cta">
@@ -183,6 +187,17 @@ document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("clic
   } catch (e) { out.textContent = "Could not run the test: " + e.message; }
   finally { clearInterval(tick); all.forEach((x) => { x.disabled = false; }); }
 }));
+// Shopper's own ENS records, read from Sepolia by the service. Values come from a chain, so they are escaped like any other outside text.
+fetch(`${SERVICE}/agent`).then((r) => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))).then((a) => {
+  const val = (v) => v == null ? '<span class="mut">not set</span>' : /^https:\/\/\S+$/.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>` : esc(v);
+  const scan = (addr) => `<a class="mono" href="https://sepolia.etherscan.io/address/${encodeURIComponent(addr)}" target="_blank" rel="noopener">${esc(String(addr).slice(0, 10))}…</a>`;
+  const rows = Object.entries(a.records).filter(([k]) => k !== "agent-context").map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td>${val(v)}</td></tr>`).join("");
+  const ctx = a.records["agent-context"];
+  document.getElementById("agent").classList.remove("mut");
+  document.getElementById("agent").innerHTML = `<div class="scroll"><table><thead><tr><th>Record on <span class="mono">${esc(a.name)}</span></th><th>Value</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    + (ctx ? `<details style="margin-top:14px"><summary>agent-context: what the name tells another agent</summary><pre class="ctx">${esc(ctx)}</pre></details>` : "")
+    + `<p class="mut" style="font-size:13.5px;margin-top:10px">Shopper's own ENSv2 registry ${scan(a.registry)} and resolver ${scan(a.resolver)} on Sepolia.</p>`;
+}).catch(() => { document.getElementById("agent").textContent = "Could not read the name from Sepolia right now."; });
 const verdict = { yes: ["ok", "Retry-safe"], no: ["bad", "Charges twice on a retry"], unknown: ["unk", "Could not tell"] };
 
 async function messages() {
