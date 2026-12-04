@@ -35,7 +35,7 @@ Source: https://www.youtube.com/watch?v=-otwPFy2JX4, read from its YouTube trans
 
 - His summary: "pay with x402, trust with ERC-8004".
 - He said one reason people do not give an AI a wallet is that "they don't know that the agent's actually paying someone reliable". That is the problem Shopper works on; it is a fair line to open the video with, in our own words.
-- His demo buyer had three guard rails: a limit per payment, a limit per day, and a list of allowed sellers. Shopper's buyer has a limit per payment and the ENS check on the seller. It has no limit per day.
+- His demo buyer had three guard rails: a limit per payment, a limit per day, and a list of allowed sellers. Shopper's buyer has a limit per payment, the ENS check on the seller and, since 5 Dec, a limit per day whose total is read from Hedera (`GET /limits` on the service shows it live).
 - The talk did not mention retries, duplicate charges or idempotency at all.
 
 ## Script (about 3 minutes)
