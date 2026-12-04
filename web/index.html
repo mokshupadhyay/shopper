@@ -3,46 +3,137 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shopper: x402 seller tests on Hedera</title>
+<title>Shopper: does your x402 seller charge twice on a retry?</title>
+<meta name="description" content="Shopper pays x402 sellers on Hedera as a real customer, retries, and records whether the retry was charged twice. Every result links to the payments on HashScan.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
-:root{--bg:#f7f8f6;--card:#fff;--fg:#17201b;--mut:#5d6b63;--line:#dfe5e0;--ok:#0f7a4b;--okbg:#e2f4ea;--bad:#b3261e;--badbg:#fbe9e7;--unk:#7a5d00;--unkbg:#fbf1d0;--link:#0b5cad}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1411;--card:#161e1a;--fg:#e8efe9;--mut:#9aa9a0;--line:#27332c;--ok:#5fd39a;--okbg:#12301f;--bad:#ff8a80;--badbg:#3a1a17;--unk:#f0cf6a;--unkbg:#332a0c;--link:#8ec5ff;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-main{max-width:1040px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
-h1{font-size:26px;margin:0 0 4px;letter-spacing:-.3px}h2{font-size:17px;margin:32px 0 10px}
-p{margin:0 0 10px}.mut{color:var(--mut)}a{color:var(--link)}
-.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
-.card h3{margin:0 0 6px;font-size:15px}.big{font-size:22px;font-weight:650;margin:2px 0 8px}
-.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;white-space:nowrap}
-.ok{color:var(--ok);background:var(--okbg)}.bad{color:var(--bad);background:var(--badbg)}.unk{color:var(--unk);background:var(--unkbg)}.fix{color:var(--mut);border:1px solid var(--line)}
-.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
-table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+:root{
+  --bg:#f6f4ee;--paper:#fffdf8;--ink:#17201b;--mut:#5f6b63;--line:#dcd8cc;--soft:#efece3;
+  --ok:#0b6b43;--okbg:#dff3e7;--bad:#b0241c;--badbg:#fbe6e3;--unk:#7a5a00;--unkbg:#f8edc9;--link:#0a55a3;--accent:#17201b;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0d1210;--paper:#151c18;--ink:#e9efe9;--mut:#98a69d;--line:#27322b;--soft:#1b2520;
+  --ok:#62d69d;--okbg:#11301f;--bad:#ff8f85;--badbg:#3a1916;--unk:#f0cf6a;--unkbg:#332a0c;--link:#8ec5ff;--accent:#e9efe9;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1080px;margin:0 auto;padding-block:36px 64px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.08;letter-spacing:-.02em}
+h2{font-size:24px;letter-spacing:-.01em}
+h3{font-size:17px}
+p{margin:0}a{color:var(--link)}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.82em}
+.mut{color:var(--mut)}
+.eyebrow{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);font-weight:600}
+.brand{display:flex;align-items:center;gap:10px;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:19px}
+.brand svg{flex:none}
+.net{margin-left:auto;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 11px;color:var(--mut);display:flex;align-items:center;gap:7px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.hero{display:flex;flex-direction:column;gap:18px}
+.hero p.lead{font-size:18.5px;max-width:62ch;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.stat b{display:block;font-family:"Space Grotesk",sans-serif;font-size:34px;line-height:1.1;letter-spacing:-.02em}
+.stat.bad b{color:var(--bad)}.stat span{font-size:14px;color:var(--mut)}
+.sec{display:flex;flex-direction:column;gap:16px}
+.sec>p{max-width:68ch;color:var(--mut)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+/* receipts */
+.rcpt{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.rcpt .who{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rcpt ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;font-size:15px}
+.rcpt li{display:flex;gap:10px;align-items:baseline}
+.rcpt li i{font-style:normal;flex:none;width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:12px;font-weight:600;background:var(--soft);color:var(--mut)}
+.rcpt li.pay i{background:var(--badbg);color:var(--bad)}.rcpt li.good i{background:var(--okbg);color:var(--ok)}
+.rcpt .total{border-top:1.5px dashed var(--line);padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-family:"JetBrains Mono",monospace;font-size:14px}
+.rcpt .total b{font-size:21px}
+.rcpt.bad .total b{color:var(--bad)}.rcpt.ok .total b{color:var(--ok)}
+.tag{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 12px;font-size:13.5px;font-weight:600;white-space:nowrap}
+.tag.ok{color:var(--ok);background:var(--okbg)}.tag.bad{color:var(--bad);background:var(--badbg)}.tag.unk{color:var(--unk);background:var(--unkbg)}
+.tag.plain{color:var(--mut);border:1px solid var(--line);font-weight:500}
+/* seller cards */
+.cards{display:flex;flex-direction:column;gap:14px}
+.seller{background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:14px;padding:20px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 24px;align-items:start}
+.seller.bad{border-left-color:var(--bad)}.seller.ok{border-left-color:var(--ok)}.seller.unk{border-left-color:var(--unk)}
+.seller .name{font-family:"Space Grotesk",sans-serif;font-size:21px;font-weight:600;overflow-wrap:anywhere}
+.seller .name small{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--mut);font-weight:400}
+.seller .verdict{font-size:15.5px;padding:6px 16px}
+.facts{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 22px;border-top:1px solid var(--line);padding-top:14px}
+.facts div{min-width:0}.facts dt{font-size:12.5px;color:var(--mut);margin-bottom:2px}.facts dd{margin:0;font-size:15px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto;background:var(--paper);border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:14.5px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:12.5px;color:var(--mut);font-weight:600}tr:last-child td{border-bottom:0}
-ul{margin:0;padding-left:18px}footer{margin-top:32px;font-size:13.5px}
+details summary{cursor:pointer;color:var(--mut);font-size:15px;margin-bottom:10px}
+.cta{background:var(--ink);color:var(--bg);border-radius:16px;padding:26px 26px;display:flex;flex-direction:column;gap:14px}
+.cta p{color:inherit;opacity:.82;max-width:64ch}.cta a{color:inherit}
+.cta pre{margin:0;background:rgba(127,127,127,.22);border-radius:10px;padding:14px 16px;overflow-x:auto;font:13.5px/1.5 "JetBrains Mono",monospace}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.step{border-top:2px solid var(--ink);padding-top:12px;display:flex;flex-direction:column;gap:6px}
+.step p{color:var(--mut);font-size:15px}
+footer{font-size:14px;color:var(--mut);display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:20px}
+footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.skel{color:var(--mut);padding:18px 0}
+@media (max-width:560px){.seller{grid-template-columns:1fr}.net{display:none}}
 </style>
 </head>
 <body>
 <main>
-<h1>Shopper</h1>
-<p class="mut">An agent that pays x402 sellers as a real customer, retries, and records on Hedera whether it was charged twice. Testnet.</p>
+<header class="brand">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="2.5" width="18" height="19" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 8h9M7.5 12h9M7.5 16h4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+  Shopper
+  <span class="net"><span class="dot"></span><span id="net">Hedera testnet, live</span></span>
+</header>
 
-<h2>What a retry costs</h2>
-<div class="grid" id="demo"><div class="card mut">Loading from Hedera…</div></div>
+<section class="hero">
+  <span class="eyebrow">x402 on Hedera</span>
+  <h1>When an agent retries a paid request, does the seller charge it twice?</h1>
+  <p class="lead">Shopper finds out by being a real customer. It pays an x402 seller, repeats the same request, and writes what happened to Hedera. Every number below is read from that public log.</p>
+  <div class="stats" id="stats"><div class="stat"><b>…</b><span>reading Hedera</span></div></div>
+</section>
 
-<h2>Seller tests</h2>
-<p class="mut">Each row is one test: pay, then repeat the same request with the same idempotency key and a fresh payment on offer. Every payment links to HashScan.</p>
-<div class="scroll"><table><thead><tr><th>Seller</th><th>Delivered</th><th>Retry-safe</th><th>Price</th><th>Settled payments</th><th>Tested (UTC)</th><th>HCS</th></tr></thead><tbody id="rows"><tr><td colspan="7" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
+<section class="sec">
+  <h2>What one retry costs</h2>
+  <p>The answer to a paid request gets lost on the way back. The buyer does what any client does and asks again.</p>
+  <div class="two" id="demo"><div class="skel">Loading from Hedera…</div></div>
+</section>
 
-<footer class="mut">
-<p id="src"></p>
-<ul>
-<li>Everything on this page is read live from a Hedera Consensus Service topic through the public mirror node. Nothing is stored by this site.</li>
-<li>Rows marked <span class="tag fix">fixture</span> are test sellers we run ourselves, with a known behaviour. Money paid to them is our own spend, not revenue.</li>
-<li>"Retry-safe: no" means the seller charged a second payment for a repeated request. The x402 idempotency extension is optional, so this is a fact about the seller, not a rule it broke.</li>
-<li>One test is one sample. Amounts are test HBAR.</li>
-</ul>
+<section class="sec">
+  <h2>Sellers we tested</h2>
+  <p>Each seller agreed to be tested. Shopper paid its normal price, then repeated the request with the same idempotency key and a fresh payment on offer.</p>
+  <div class="cards" id="sellers"><div class="skel">Loading from Hedera…</div></div>
+  <details id="fixwrap" hidden>
+    <summary>Our own test sellers (<span id="fixcount">0</span> runs)</summary>
+    <p class="mut" style="margin-bottom:10px;font-size:15px">Two sellers we run ourselves with a known behaviour, used to check the test itself. Money paid to them is our own spend, never income.</p>
+    <div class="scroll"><table><thead><tr><th>Fixture seller</th><th>Retry-safe</th><th>Settled payments</th><th>Tested (UTC)</th><th>Log</th></tr></thead><tbody id="fixtures"></tbody></table></div>
+  </details>
+</section>
+
+<section class="cta">
+  <h2>Sell over x402 on Hedera? Get tested.</h2>
+  <p>One paid call. Shopper buys from your endpoint, runs the retry test, logs the result and adds your row here. 1 HBAR on testnet, paid over x402.</p>
+  <pre id="cmd">GET https://shopper-service-xi.vercel.app/test?url=https://your-seller.example/paid-route</pre>
+  <p style="font-size:14.5px">Service: <a href="https://shopper-service-xi.vercel.app" target="_blank" rel="noopener">shopper-service-xi.vercel.app</a> · Code: <a href="https://github.com/mokshupadhyay/shopper" target="_blank" rel="noopener">github.com/mokshupadhyay/shopper</a></p>
+</section>
+
+<section class="sec">
+  <h2>How the test works</h2>
+  <div class="steps">
+    <div class="step"><h3>1. Buy</h3><p>Ask for the paid route, read the price, pay it in HBAR, check something was delivered.</p></div>
+    <div class="step"><h3>2. Repeat</h3><p>Send the same request again with the same idempotency key, offering a fresh payment.</p></div>
+    <div class="step"><h3>3. Ask Hedera</h3><p>Count the payments that actually settled on the mirror node. One means retry-safe. Two means the buyer paid twice.</p></div>
+  </div>
+</section>
+
+<footer>
+  <p id="src">Reading Hedera…</p>
+  <ul>
+    <li>This page has no backend and stores nothing. It reads Hedera Consensus Service topics through the public mirror node.</li>
+    <li>"Charges twice" is a fact about how a seller handles a repeated request. The x402 idempotency extension is optional, so it is not a rule the seller broke.</li>
+    <li>One test is one sample of one route. All amounts are test HBAR.</li>
+  </ul>
 </footer>
 </main>
 <script>
@@ -54,40 +145,85 @@ const MIRROR = NET === "mainnet" ? "https://mainnet.mirrornode.hedera.com" : "ht
 const SCAN = "https://hashscan.io/" + NET;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const txLink = (id, label) => `<a class="mono" href="${SCAN}/transaction/${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(label || id.split("@")[1])}</a>`;
-const hbar = (quote) => !quote ? "–" : quote.asset === "0.0.0" ? (Number(quote.amount) / 1e8) + " HBAR" : esc(quote.amount) + " of " + esc(quote.asset);
+const hbarOf = (tiny) => Number(tiny) / 1e8;
+const price = (quote) => !quote ? "not quoted" : quote.asset === "0.0.0" ? hbarOf(quote.amount) + " HBAR" : esc(quote.amount) + " of " + esc(quote.asset);
+const when = (iso) => { const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC"; };
+const isFixture = (t) => t.fixture || /\/\/(localhost|127\.0\.0\.1)[:/]/.test(t.seller) || /\/fixture\//.test(t.seller);
+const logLink = (m) => `<a class="mono" href="${SCAN}/topic/${esc(m.topic)}" target="_blank" rel="noopener">${esc(m.topic)} #${m.seq}</a>`;
+const verdict = { yes: ["ok", "Retry-safe"], no: ["bad", "Charges twice on a retry"], unknown: ["unk", "Could not tell"] };
 
 async function messages() {
   const out = [];
-  for (const topic of TOPICS) { let url = `/api/v1/topics/${encodeURIComponent(topic)}/messages?limit=100&order=asc`;
-  while (url) {
-    const r = await fetch(MIRROR + url); if (!r.ok) throw new Error("mirror node answered " + r.status);
-    const j = await r.json();
-    for (const m of j.messages) { try { out.push({ seq: m.sequence_number, topic, ts: m.consensus_timestamp, ...JSON.parse(atob(m.message)) }); } catch { /* not ours or not JSON */ } }
-    url = j.links && j.links.next;
-  } }
+  for (const topic of TOPICS) {
+    let url = `/api/v1/topics/${encodeURIComponent(topic)}/messages?limit=100&order=asc`;
+    while (url) {
+      const r = await fetch(MIRROR + url); if (!r.ok) throw new Error("mirror node answered " + r.status);
+      const j = await r.json();
+      for (const m of j.messages) { try { out.push({ seq: m.sequence_number, topic, ts: m.consensus_timestamp, ...JSON.parse(atob(m.message)) }); } catch { /* not ours or not JSON */ } }
+      url = j.links && j.links.next;
+    }
+  }
   return out.sort((a, b) => Number(a.ts) - Number(b.ts));
 }
 
-function render(ms) {
-  const un = ms.filter((m) => m.kind === "unguarded_retry").pop(), gd = ms.filter((m) => m.kind === "guarded_retry").pop();
-  const cards = [];
-  if (un) cards.push(`<div class="card"><h3>Stock x402 client</h3><div class="big"><span class="tag bad">paid ${un.payments.filter(Boolean).length} times</span></div><p>The answer to a paid request was lost, the client retried, and the seller charged again.</p><p>${un.payments.filter(Boolean).map((p, i) => txLink(p, "payment " + (i + 1))).join(" · ")}</p><p class="mut mono">HCS message #${un.seq}</p></div>`);
-  if (gd) cards.push(`<div class="card"><h3>With Shopper's guard</h3><div class="big"><span class="tag ${gd.secondPayment ? "bad" : "ok"}">${gd.secondPayment ? "paid twice" : "paid once"}</span></div><p>Before paying again the guard asked Hedera about the first payment. Verdict: <b>${esc(gd.verdict)}</b>, so no second payment was signed.</p><p>${txLink(gd.firstPayment, "payment 1")}</p><p class="mut mono">HCS message #${gd.seq}</p></div>`);
-  document.getElementById("demo").innerHTML = cards.join("") || '<div class="card mut">No demo run logged on this topic yet.</div>';
-
-  const tests = ms.filter((m) => m.kind === "seller_test").reverse();
-  const cls = { yes: "ok", no: "bad", unknown: "unk" };
-  document.getElementById("rows").innerHTML = tests.map((t) => `<tr>
-    <td><span class="mono">${esc(t.seller)}</span>${t.fixture || /\/\/(localhost|127\.0\.0\.1)[:/]/.test(t.seller) ? ' <span class="tag fix">fixture</span>' : ""}${t.sellerName ? `<br>${esc(t.sellerName)}` : ""}</td>
-    <td>${t.delivered ? '<span class="tag ok">yes</span>' : '<span class="tag bad">no</span>'}${t.latencyMs ? `<br><span class="mut mono">${t.latencyMs} ms</span>` : ""}</td>
-    <td><span class="tag ${cls[t.retrySafe] || "unk"}">${esc(t.retrySafe)}</span>${t.idempotencyAdvertised ? "" : '<br><span class="mut">not advertised</span>'}</td>
-    <td>${hbar(t.quote)}${t.priceChangedOnRetry ? '<br><span class="tag bad">changed on retry</span>' : ""}</td>
-    <td>${t.payments.map((p) => txLink(p)).join("<br>") || "–"}</td>
-    <td class="mono">${esc(String(t.testedAt).slice(0, 16).replace("T", " "))}</td>
-    <td><a class="mono" href="${SCAN}/topic/${esc(t.topic)}" target="_blank" rel="noopener">#${t.seq}</a></td></tr>`).join("") || '<tr><td colspan="7" class="mut">No seller tests logged on this topic yet.</td></tr>';
-  document.getElementById("src").innerHTML = `Source: HCS ${TOPICS.length > 1 ? "topics" : "topic"} ${TOPICS.map((t) => `<a href="${SCAN}/topic/${esc(t)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" and ")} on Hedera ${NET}, ${ms.length} messages read at ${new Date().toISOString().slice(11, 19)} UTC. Refreshes every 20 s.`;
+function receipt(kind, title, steps, totalLabel, total, foot) {
+  return `<div class="rcpt ${kind}"><div class="who"><h3>${title}</h3><span class="tag ${kind}">${kind === "bad" ? "paid twice" : "paid once"}</span></div>
+    <ol>${steps.map(([cls, n, html]) => `<li class="${cls}"><i>${n}</i><span>${html}</span></li>`).join("")}</ol>
+    <div class="total"><span>${totalLabel}</span><b>${total}</b></div><p class="mut" style="font-size:13.5px">${foot}</p></div>`;
 }
-async function tick() { try { render(await messages()); } catch (e) { document.getElementById("src").textContent = "Could not read Hedera: " + e.message; } }
+
+function render(ms) {
+  const tests = ms.filter((m) => m.kind === "seller_test" && Array.isArray(m.payments));
+  const real = tests.filter((t) => !isFixture(t)), fix = tests.filter(isFixture);
+  // Latest result per real seller, newest first.
+  const latest = [...new Map(real.map((t) => [t.seller, t])).values()].reverse();
+  const runs = (seller) => real.filter((t) => t.seller === seller).length;
+  const un = ms.filter((m) => m.kind === "unguarded_retry").pop(), gd = ms.filter((m) => m.kind === "guarded_retry").pop();
+  const payCount = tests.reduce((n, t) => n + t.payments.length, 0) + (un ? un.payments.filter(Boolean).length : 0) + (gd ? 1 : 0);
+
+  document.getElementById("stats").innerHTML = [
+    ["", latest.length, latest.length === 1 ? "outside seller tested" : "outside sellers tested"],
+    ["bad", latest.filter((t) => t.retrySafe === "no").length, "charged twice on a retry"],
+    ["", payCount, "payments checked on Hedera"],
+    ["", ms.length, "entries in the public log"],
+  ].map(([c, n, l]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join("");
+
+  const cards = [];
+  if (un) { const p = un.payments.filter(Boolean); cards.push(receipt("bad", "A standard x402 client",
+    [["pay", "1", `Pays the seller. ${txLink(p[0], "payment 1")}`], ["", "2", "The response is lost on the way back."], ["pay", "3", `Retries, and pays again. ${p[1] ? txLink(p[1], "payment 2") : ""}`]],
+    "CHARGED", p.length + " ×", `Logged as ${logLink(un)}`)); }
+  if (gd) cards.push(receipt(gd.secondPayment ? "bad" : "ok", "The same client with Shopper's guard",
+    [["pay", "1", `Pays the seller. ${txLink(gd.firstPayment, "payment 1")}`], ["", "2", "The response is lost on the way back."], ["good", "3", `Before retrying, asks Hedera about payment 1. Answer: <b>${esc(gd.verdict)}</b>. No second payment is signed.`]],
+    "CHARGED", gd.secondPayment ? "2 ×" : "1 ×", `Logged as ${logLink(gd)}`));
+  document.getElementById("demo").innerHTML = cards.join("") || '<div class="skel">No demo run logged yet.</div>';
+
+  document.getElementById("sellers").innerHTML = latest.map((t) => {
+    const [cls, label] = verdict[t.retrySafe] || verdict.unknown; let host = t.seller, path = "";
+    try { const u = new URL(t.seller); host = u.hostname; path = u.pathname + u.search; } catch { /* keep raw */ }
+    return `<article class="seller ${cls}">
+      <div class="name">${esc(host)} <small>${esc(path)}</small></div>
+      <span class="tag ${cls} verdict">${label}</span>
+      <dl class="facts">
+        <div><dt>Delivered after payment</dt><dd>${t.delivered ? "Yes" : "No"}${t.latencyMs ? `, in ${(t.latencyMs / 1000).toFixed(1)} s` : ""}</dd></div>
+        <div><dt>Price</dt><dd>${price(t.quote)}${t.priceChangedOnRetry ? ' <span class="tag bad">changed on retry</span>' : ""}</dd></div>
+        <div><dt>Payments that settled</dt><dd>${t.payments.map((p, i) => txLink(p, "payment " + (i + 1))).join(" · ") || "none"}</dd></div>
+        <div><dt>Idempotency advertised</dt><dd>${t.idempotencyAdvertised ? "Yes" : "No"}</dd></div>
+        <div><dt>Tested</dt><dd>${when(t.testedAt)}${runs(t.seller) > 1 ? `, ${runs(t.seller)} runs` : ""}</dd></div>
+        <div><dt>Public log entry</dt><dd>${logLink(t)}</dd></div>
+        ${t.ens ? `<div><dt>ENS name</dt><dd class="mono">${esc(t.ens)}</dd></div>` : ""}
+        ${t.requestedBy ? `<div><dt>Test paid for by</dt><dd class="mono">${esc(t.requestedBy)}</dd></div>` : ""}
+      </dl></article>`;
+  }).join("") || '<div class="skel">No outside seller tested on this log yet.</div>';
+
+  document.getElementById("fixwrap").hidden = fix.length === 0;
+  document.getElementById("fixcount").textContent = fix.length;
+  document.getElementById("fixtures").innerHTML = [...fix].reverse().map((t) => { const [cls] = verdict[t.retrySafe] || verdict.unknown;
+    return `<tr><td class="mono">${esc(t.seller)}</td><td><span class="tag ${cls}">${esc(t.retrySafe)}</span></td><td>${t.payments.map((p) => txLink(p)).join("<br>") || "–"}</td><td>${when(t.testedAt)}</td><td>${logLink(t)}</td></tr>`; }).join("");
+
+  document.getElementById("net").textContent = `Hedera ${NET}, live`;
+  document.getElementById("src").innerHTML = `Source: HCS ${TOPICS.length > 1 ? "topics" : "topic"} ${TOPICS.map((t) => `<a href="${SCAN}/topic/${esc(t)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" and ")} on Hedera ${NET}. ${ms.length} entries read at ${new Date().toISOString().slice(11, 19)} UTC; refreshes every 20 s.`;
+}
+async function tick() { try { render(await messages()); } catch (e) { document.getElementById("src").textContent = "Could not read Hedera just now: " + e.message + ". Retrying."; } }
 tick(); setInterval(tick, 20000);
 </script>
 </body>
