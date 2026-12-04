@@ -23,10 +23,15 @@ export interface Buyer {
   payGuarded(url: string): Promise<{ verdict: Verdict; res?: Response; txId?: string }>;
 }
 
-export function createBuyer(o: { accountId: string; privateKey: string; network: string; ledger: Ledger; salt: string; fetchTx?: FetchTx }): Buyer {
+export function createBuyer(o: { accountId: string; privateKey: string; network: string; ledger: Ledger; salt: string; fetchTx?: FetchTx; maxTinybarsPerPayment?: string }): Buyer {
   const signer = createClientHederaSigner(o.accountId, PrivateKey.fromStringECDSA(o.privateKey), { network: o.network });
   let lastTx: string | undefined;
-  const client = new x402Client().register(o.network as `${string}:${string}`, new ExactHederaScheme(signer));
+  const network = o.network as `${string}:${string}`;
+  // The client refuses non-default assets unless told otherwise. Allow HBAR only, with a hard cap per payment.
+  const client = x402Client.fromConfig({
+    schemes: [{ network, client: new ExactHederaScheme(signer) }],
+    spendControls: { allowedAssets: [{ network, asset: "0.0.0", maxAmountPerPayment: o.maxTinybarsPerPayment ?? "100000000" }] },
+  });
   // The transaction id is fixed when the payment is signed, before anything is sent. Record it then,
   // so a crash or a lost response after this point still leaves a trail to reconcile.
   client.onAfterPaymentCreation(async ({ paymentPayload }) => {

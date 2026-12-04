@@ -17,11 +17,35 @@ So an earlier payment is in one of three states:
 
 A mirror node error is never read as "not paid".
 
+## First proof on Hedera testnet (4 Dec 2026)
+Run with `npm run demo` against our own fixture seller. The buyer, the seller and the facilitator are all our test accounts, so this is spend, not revenue. The "lost answer" is simulated on the buyer side by throwing the first response away.
+
+| Step | What happened | Proof |
+|---|---|---|
+| Unguarded buyer, first call | Paid 0.01 HBAR | [transaction](https://hashscan.io/testnet/transaction/0.0.11726897@1796379420.535772096) |
+| Unguarded buyer, retry | Paid 0.01 HBAR again for the same request | [transaction](https://hashscan.io/testnet/transaction/0.0.11726897@1796379422.310088523) |
+| Guarded buyer, first call | Paid 0.01 HBAR | [transaction](https://hashscan.io/testnet/transaction/0.0.11726897@1796379428.562429498) |
+| Guarded buyer, retry | Guard found the first payment on the mirror node after 3.2 s and did not pay again | no second transaction |
+
+Both outcomes are logged to Hedera Consensus Service topic [0.0.11726902](https://hashscan.io/testnet/topic/0.0.11726902) (messages 1 and 2).
+
+Accounts: buyer `0.0.11714007`, fixture seller `0.0.11726896`, facilitator (fee payer) `0.0.11726897`. The transaction ids start with the facilitator's account because it pays the network fee; the 0.01 HBAR moves from the buyer to the seller.
+
 ## Run
 ```bash
 npm i
-npm test
+npm test                 # guard rule, no network needed
+cp .env.example .env     # add a Hedera TESTNET account (ECDSA key)
+npm run setup            # creates the fixture seller and facilitator accounts
+npm run topic            # creates the HCS topic; put the id in .env
+npm run seller           # terminal 1
+npm run demo             # terminal 2
 ```
+
+## Limits
+- Testnet only. Amounts are test HBAR.
+- The guard only helps a buyer that uses it, and it only knows about payments recorded in its own local ledger.
+- A seller that charges every fresh payment is not breaking the x402 spec; the idempotency extension is optional.
 
 ## AI use
 Written with Claude Code (Anthropic) as a coding assistant, directed and reviewed by the team.
