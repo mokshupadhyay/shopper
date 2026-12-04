@@ -15,6 +15,7 @@ import { localFacilitator } from "./facilitator.js";
 import { mirrorFetcher } from "./guard.js";
 import { logToTopic } from "./hcs.js";
 import { parseQuote, probeSeller, type Quote } from "./probe.js";
+import { hederaGate } from "./spend.js";
 
 const RESULT_TTL_MS = 24 * 60 * 60 * 1000; // how long a result stands, on ENS and on the badge
 const ENS_PUBLISH_LIMIT_MS = 90_000; // longest a paid request waits for the name update; the function limit is 180 s
@@ -63,15 +64,18 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   const network = env.network as `${string}:${string}`;
   const agent = env.buyer(), fee = env.agentFee(), fixturePayTo = env.sellerId();
   const server = new x402ResourceServer(localFacilitator(env.network, fee.id, fee.key)).register(network, new ExactHederaScheme());
-  const buyer = createBuyer({ accountId: agent.id, privateKey: agent.key, network: env.network, ledger: memoryLedger(), salt: "service", maxTinybarsPerPayment: MAX_SELLER_PRICE_TINYBARS, extraAssets: env.extraAssets });
-  const fetchTx = mirrorFetcher(mirrorNodeUrlForNetwork(env.network));
+  const mirror = mirrorNodeUrlForNetwork(env.network), dailyLimits = env.dailyLimits();
+  // The agent's daily limit. Its total is read from Hedera, so every instance of this service sees the same number.
+  const gate = hederaGate(mirror, agent.id, dailyLimits, env.ownAccounts());
+  const buyer = createBuyer({ accountId: agent.id, privateKey: agent.key, network: env.network, ledger: memoryLedger(), salt: "service", maxTinybarsPerPayment: MAX_SELLER_PRICE_TINYBARS, extraAssets: env.extraAssets, daily: gate });
+  const fetchTx = mirrorFetcher(mirror);
   const hbar = (amount: string, payTo: string, description: string) => ({ accepts: [{ scheme: "exact" as const, network, payTo, price: { amount, asset: "0.0.0" } }], description });
 
   const app = express();
   app.get("/", (_req, res) => res.json({
     name: "Shopper", what: "Pays an x402 seller as a real customer, repeats the request, and records on Hedera whether the retry was charged twice.",
     test: { method: "GET", path: "/test?url=<your x402 seller url>", priceTinybars: env.testFeeTinybars, asset: "HBAR", network: env.network, payTo: agent.id },
-    fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], demo: "GET /demo?seller=charges-again|retry-safe (free: runs the test on our own fixture seller)", hcsTopic: env.topicId ?? null,
+    fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], demo: "GET /demo?seller=charges-again|retry-safe (free: runs the test on our own fixture seller)", limits: "GET /limits (free: what the agent may spend and has spent in the last 24 hours)", hcsTopic: env.topicId ?? null,
   }));
   // A badge for a seller's README, drawn from the latest logged test of that seller. Free.
   app.get("/badge", async (req, res) => {
@@ -127,11 +131,23 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
 
   // Reject a bad seller url before asking for money, so nobody pays for a test that cannot run.
   const caps: Record<string, string> = { "0.0.0": MAX_SELLER_PRICE_TINYBARS, ...Object.fromEntries(env.extraAssets.map((a) => [a.asset, a.maxAmountPerPayment])) };
+  // What the agent may spend and what it has spent, read live from Hedera. Free.
+  app.get("/limits", async (_req, res) => {
+    try {
+      res.json({ account: agent.id, units: "smallest unit of each asset (tinybars for 0.0.0)", perPayment: caps, perDay: await Promise.all(Object.keys(dailyLimits).map((a) => gate.status(a))),
+        source: "Hedera mirror node, last 24 hours; money sent to our own accounts is not counted" });
+    } catch (e) { res.status(503).json({ error: "could not read the agent's spending from Hedera", detail: (e as Error).message.slice(0, 200) }); }
+  });
+
   app.get("/test", async (req, res, next) => {
     try {
       const target = checkSellerUrl(req.query.url, o.allowLocalSellers);
       const unpaid = await fetch(target, { signal: AbortSignal.timeout(15_000) }).catch(() => { throw new Error("seller did not answer within 15 s"); });
-      checkSellerQuote(unpaid.status, parseQuote(unpaid.headers.get("payment-required"), env.network), env.network, caps);
+      const quote = parseQuote(unpaid.headers.get("payment-required"), env.network);
+      checkSellerQuote(unpaid.status, quote, env.network, caps);
+      // A test can pay the seller twice. Both must fit under today's limit before the customer is asked to pay.
+      const why = quote && await gate.refuse(quote.asset, String(BigInt(quote.amount) * 2n));
+      if (why) return void res.status(503).json({ error: `Shopper cannot run this test right now, and you have not been charged. ${why}` });
       next();
     } catch (e) { res.status(400).json({ error: (e as Error).message }); }
   });

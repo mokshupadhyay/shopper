@@ -14,6 +14,8 @@ import { logToTopic } from "./hcs.js";
 import { decide } from "./policy.js";
 import { loadTest } from "./report-cli.js";
 import { agentRecords } from "./agent-profile.js";
+import { mirrorNodeUrlForNetwork } from "@x402/hedera";
+import { hederaGate } from "./spend.js";
 
 const [cmd, a, b, c] = process.argv.slice(2);
 const config = () => { const x = loadConfig(); if (!x) throw new Error("no ens.json; run setup first"); return x; };
@@ -52,7 +54,8 @@ if (cmd === "check" && a) {
     console.log(`REFUSED  no payment signed (${decision.reason})`);
   } else {
     const me = env.buyer();
-    const buyer = createBuyer({ accountId: me.id, privateKey: me.key, network: env.network, ledger: { get: () => [], add: () => {} }, salt: "ens-buy", maxTinybarsPerPayment: "25000000" });
+    const buyer = createBuyer({ accountId: me.id, privateKey: me.key, network: env.network, ledger: { get: () => [], add: () => {} }, salt: "ens-buy", maxTinybarsPerPayment: "25000000",
+      daily: hederaGate(mirrorNodeUrlForNetwork(env.network), me.id, env.dailyLimits(), env.ownAccounts()) });
     const { res, txId } = await buyer.pay(a);
     console.log(`PAID  HTTP ${res.status}, payment ${txId ?? "(none)"}`);
   }

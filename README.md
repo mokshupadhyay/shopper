@@ -106,6 +106,7 @@ npm run demo             # terminal 2
 - A seller that charges every fresh payment is not breaking the x402 spec; the idempotency extension is optional.
 - The hosted `/test` only tests GET sellers. POST sellers are tested from the command line.
 - Shopper pays a seller at most 0.25 HBAR (or 0.05 testnet USDC) per call. A dearer seller is refused with a 400 before the customer is asked to pay.
+- Shopper pays out at most 10 HBAR (and 1 testnet USDC) in any 24 hours. The total is read from Hedera's mirror node, not from a local file, so it holds across restarts and cannot be reset by deleting state; money moved between Shopper's own accounts is not counted. Before a payment is signed the buyer checks the total and refuses if it would go over, and it also refuses if the total cannot be read. A hosted test that would not fit (the price twice, because a test can pay twice) is refused with a 503 before the customer is asked to pay. `GET /limits` shows the limits and the last 24 hours, live. Each running copy of the service checks for itself, so several tests at the same moment can go over by a few payments of at most 0.25 HBAR each.
 - The customer's fee settles after the test has run. If that settlement fails, Shopper has already paid the seller (at most 0.5 HBAR) and absorbs it.
 
 ## AI use
