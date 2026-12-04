@@ -17,6 +17,7 @@ import { logToTopic } from "./hcs.js";
 import { parseQuote, probeSeller, type Quote } from "./probe.js";
 
 const RESULT_TTL_MS = 24 * 60 * 60 * 1000; // how long a result stands, on ENS and on the badge
+const ENS_PUBLISH_LIMIT_MS = 90_000; // longest a paid request waits for the name update; the function limit is 180 s
 const MAX_SELLER_PRICE_TINYBARS = "25000000"; // Shopper will not pay a seller more than 0.25 HBAR per call during a test
 const memoryLedger = (): Ledger => { const m = new Map<string, string[]>(); return { get: (k) => m.get(k) ?? [], add: (k, t) => void m.set(k, [...(m.get(k) ?? []), t]) }; };
 
@@ -164,12 +165,18 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
       // The result also becomes an expiring ENSv2 name. A failure here must not lose a test the customer paid for.
       let ens: { name: string; expiresAt: string } | { error: string } | null = null;
       if (!fixture && process.env.ENS_PRIVATE_KEY && logged && env.topicId) {
-        try {
-          const hcsRef = `${env.topicId}#${logged.sequence}`;
+        const topicId = env.topicId, hcsRef = `${topicId}#${logged.sequence}`;
+        const publish = (async () => {
           const out = await publishResult(ensConfig as EnsConfig, sellerLabel(result.seller), { retrySafe: result.retrySafe, delivered: result.delivered, testedAt: result.testedAt, seller: result.seller, hcs: hcsRef }, new Date(Date.now() + RESULT_TTL_MS));
-          await logToTopic(env.topicId, { kind: "ens_published", seller: result.seller, name: out.name, expiresAt: out.expiresAt, test: hcsRef, txs: out.txs });
-          ens = { name: out.name, expiresAt: out.expiresAt };
-        } catch (e) { ens = { error: (e as Error).message.slice(0, 200) }; }
+          await logToTopic(topicId, { kind: "ens_published", seller: result.seller, name: out.name, expiresAt: out.expiresAt, test: hcsRef, txs: out.txs });
+          return { name: out.name, expiresAt: out.expiresAt };
+        })();
+        publish.catch(() => { /* reported below, or already answered */ });
+        // The name update gets a time limit, so a slow Sepolia cannot run the request out of time after the customer has paid.
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          ens = await Promise.race([publish, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error("the ENS name update did not finish in time; the test result is logged")), ENS_PUBLISH_LIMIT_MS); })]);
+        } catch (e) { ens = { error: (e as Error).message.slice(0, 200) }; } finally { clearTimeout(timer); }
       }
       res.json({ ...record, hcs: logged && { topicId: env.topicId, sequence: logged.sequence }, ens });
     } catch (e) {

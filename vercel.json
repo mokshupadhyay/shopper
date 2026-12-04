@@ -1,1 +1,1 @@
-{ "functions": { "src/index.ts": { "maxDuration": 120 } } }
+{ "functions": { "src/index.ts": { "maxDuration": 180 } } }
