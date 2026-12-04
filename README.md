@@ -65,4 +65,4 @@ npm run demo             # terminal 2
 - A seller that charges every fresh payment is not breaking the x402 spec; the idempotency extension is optional.
 
 ## AI use
-Written with Claude Code (Anthropic) as a coding assistant, directed and reviewed by the team.
+Written with Claude Code (Anthropic) as a coding assistant, directed and reviewed by the team. `src/report.ts` and its tests were written with free-pi (DeepSeek V4.1 Flash) from a written spec, then reviewed.
