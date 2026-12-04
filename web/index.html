@@ -207,7 +207,7 @@ function render(ms) {
     ["bad", everTwice.length, "charged twice on a retry"],
     ["ok", fixed.length, "fixed it and passed a re-test"],
     ["", payCount, "payments checked on Hedera"],
-    ["ok", bought.length, (bought.length === 1 ? "paid test" : "paid tests") + " from outside accounts" + (income ? " (" + hbarOf(String(income)) + " HBAR" + (swaps ? ", " + swaps + " an arranged swap" : "") + ")" : "")],
+    ["ok", bought.length, (bought.length === 1 ? "paid test" : "paid tests") + " from outside accounts" + (income ? " (" + hbarOf(String(income)) + " HBAR" + (swaps ? ", " + swaps + " arranged swap" : "") + ")" : "")],
   ].map(([c, n, l]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join("");
 
   const cards = [];
