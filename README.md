@@ -76,6 +76,8 @@ All three buyer outcomes were run on Sepolia on 4 Dec 2026 with a fixture name, 
 | Expired | published with a 2.4 minute expiry, read again after it passed, no transaction in between | refuse: expired |
 | Revoked | `unregister`, transactions `0x122c7b7e…70f1e16` and `0x6c51d131…12e70d1` | refuse: revoked |
 
+`npm run ens -- buy <seller url>` is the buyer in one command: it resolves the seller's name, prints what it found, and signs a payment only when the rule allows. Run on 4 Dec 2026 it refused the revoked fixture ("revoked"), refused an untested seller ("no-record"), and paid Spread (`0.0.7162784@1796388365.321366526`).
+
 After expiry and after revocation the resolver still returned the old `retry-safe: yes` text record. That is why the buyer reads the registry state first and never trusts the records alone.
 
 ## Run

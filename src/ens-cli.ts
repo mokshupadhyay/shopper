@@ -4,8 +4,10 @@
 //   npm run ens -- publish <topicId> <seq> [hrs] publish a logged seller test as an expiring subname (default 24 h)
 //   npm run ens -- revoke <sellerLabel>          revoke a published result
 //   npm run ens -- read <sellerLabel>            what a buyer sees, and whether it would pay
+//   npm run ens -- buy <seller url>              a buyer that resolves the seller's name first and pays only if allowed
 import { parseAbi } from "viem";
 import { ENSV2, loadConfig, publicClient, publishResult, readSeller, revokeResult, sellerLabel, setupParent } from "./ens.js";
+import { createBuyer } from "./buyer.js";
 import { env } from "./env.js";
 import { logToTopic } from "./hcs.js";
 import { decide } from "./policy.js";
@@ -36,7 +38,19 @@ if (cmd === "check" && a) {
 } else if (cmd === "read" && a) {
   const record = await readSeller(config(), a);
   console.log({ name: `${a}.${config().parent}`, record, decision: decide(record, new Date()) });
+} else if (cmd === "buy" && a) {
+  const label = sellerLabel(a), name = `${label}.${config().parent}`;
+  const record = await readSeller(config(), label), decision = decide(record, new Date());
+  console.log(`ENS  ${name}: ${record ? `retry-safe ${record.retrySafe}, ${record.revoked ? "REVOKED" : `expires ${record.expiresAt}`}` : "no such name"}`);
+  if (!decision.allow) {
+    console.log(`REFUSED  no payment signed (${decision.reason})`);
+  } else {
+    const me = env.buyer();
+    const buyer = createBuyer({ accountId: me.id, privateKey: me.key, network: env.network, ledger: { get: () => [], add: () => {} }, salt: "ens-buy", maxTinybarsPerPayment: "25000000" });
+    const { res, txId } = await buyer.pay(a);
+    console.log(`PAID  HTTP ${res.status}, payment ${txId ?? "(none)"}`);
+  }
 } else {
-  console.error("usage: check <label> | setup <label> | publish <topicId> <seq> [hours] | revoke <sellerLabel> | read <sellerLabel>");
+  console.error("usage: check <label> | setup <label> | publish <topicId> <seq> [hours] | revoke <sellerLabel> | read <sellerLabel> | buy <seller url>");
   process.exit(1);
 }
