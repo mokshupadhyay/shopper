@@ -8,6 +8,8 @@ const accepts = [{ network: "hedera:testnet", asset: "0.0.0", amount: "1000000",
 describe("parseQuote", () => {
   it("reads price and payee", () => expect(parseQuote(header({ accepts }))).toEqual({ ...accepts[0], advertisesIdempotency: false }));
   it("sees the payment-identifier extension", () => expect(parseQuote(header({ accepts, extensions: { "payment-identifier": {} } }))?.advertisesIdempotency).toBe(true));
+  it("sees a seller's own idempotency extension", () => expect(parseQuote(header({ accepts, extensions: { idempotency: {} } }))?.advertisesIdempotency).toBe(true));
+  it("ignores unrelated extensions", () => expect(parseQuote(header({ accepts, extensions: { bazaar: {} } }))?.advertisesIdempotency).toBe(false));
   it("returns null for junk", () => { expect(parseQuote("%%%")).toBeNull(); expect(parseQuote(null)).toBeNull(); expect(parseQuote(header({}))).toBeNull(); });
 });
 

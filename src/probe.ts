@@ -40,7 +40,7 @@ export function parseQuote(header: string | null, network?: string): Quote | nul
     // A seller may offer several networks. Report the one this buyer will actually pay on.
     const a = (network && pr.accepts?.find((x) => x.network === network)) || pr.accepts?.[0];
     if (!a) return null;
-    return { network: a.network, asset: a.asset, amount: a.amount, payTo: a.payTo, advertisesIdempotency: !!pr.extensions && "payment-identifier" in pr.extensions };
+    return { network: a.network, asset: a.asset, amount: a.amount, payTo: a.payTo, advertisesIdempotency: Object.keys(pr.extensions ?? {}).some((k) => k === "payment-identifier" || /idempot/i.test(k)) };
   } catch { return null; }
 }
 
