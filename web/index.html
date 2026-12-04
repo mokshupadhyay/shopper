@@ -104,6 +104,9 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
   <h2>Sellers we tested</h2>
   <p>Each seller agreed to be tested. Shopper paid its normal price, then repeated the request with the same idempotency key and a fresh payment on offer.</p>
   <div class="cards" id="sellers"><div class="skel">Loading from Hedera…</div></div>
+  <h3 style="margin:28px 0 6px">Every test we ran</h3>
+  <p class="mut" style="margin-bottom:10px;font-size:15px">Nothing is ever deleted: each run stays on Hedera for good, newest first. Only the ENS name and the badge expire, because an old pass says nothing about how a seller behaves today.</p>
+  <div class="scroll"><table><thead><tr><th>Tested (UTC)</th><th>Seller</th><th>Result</th><th>Settled payments</th><th>Test paid for by</th><th>Log</th></tr></thead><tbody id="history"><tr><td colspan="6" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
   <details id="fixwrap" hidden>
     <summary>Our own test sellers (<span id="fixcount">0</span> runs)</summary>
     <p class="mut" style="margin-bottom:10px;font-size:15px">Two sellers we run ourselves with a known behaviour, used to check the test itself. Money paid to them is our own spend, never income.</p>
@@ -244,6 +247,11 @@ function render(ms) {
     const refuse = n.revoked ? "revoked" : expired ? "expired" : rs === "no" ? "not retry-safe" : rs !== "yes" ? "retry safety unknown" : "";
     return `<tr><td class="mono">${esc(n.name)}${t && isFixture(t) ? ' <span class="tag plain">our fixture</span>' : ""}</td><td>retry-safe: ${esc(rs)}</td><td><span class="tag ${state[0]}">${state[1]}</span></td><td><span class="tag ${refuse ? "bad" : "ok"}">${refuse ? "Refuse: " + refuse : "Pay"}</span></td></tr>`;
   }).join("") || '<tr><td colspan="4" class="mut">No names published on this log yet.</td></tr>';
+
+  document.getElementById("history").innerHTML = [...real].reverse().map((t) => { const [cls, label] = verdict[t.retrySafe] || verdict.unknown;
+    const u = (() => { try { const x = new URL(t.seller); return esc(x.host) + '<span class="mut">' + esc(x.pathname) + "</span>"; } catch { return esc(t.seller); } })();
+    const by = !t.requestedBy ? '<span class="mut">us, from the command line</span>' : esc(t.requestedBy) + (t.ownRequest === false ? ' <span class="tag ok">outside</span>' : ' <span class="mut">(ours)</span>');
+    return `<tr><td>${when(t.testedAt)}</td><td class="mono">${u}</td><td><span class="tag ${cls}">${label}</span></td><td>${t.payments.map((p) => txLink(p)).join("<br>") || "–"}</td><td class="mono">${by}</td><td>${logLink(t)}</td></tr>`; }).join("") || '<tr><td colspan="6" class="mut">No outside sellers tested yet.</td></tr>';
 
   document.getElementById("fixwrap").hidden = fix.length === 0;
   document.getElementById("fixcount").textContent = fix.length;
