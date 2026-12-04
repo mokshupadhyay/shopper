@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NextFunction, Request, Response } from "express";
-import { idempotent } from "../src/seller-kit.js";
+import { idempotent, paidOnce } from "../src/seller-kit.js";
 
 type Middleware = (req: Request, res: Response, next: NextFunction) => void;
 
@@ -189,4 +189,34 @@ describe("idempotent: age and size", () => {
     expect(run(mw, req, again.res)).toBe(true); // not replayed: the route runs again
     expect(again.headers["idempotent-replay"]).toBeUndefined();
   });
+});
+
+describe("paidOnce: no answers stored", () => {
+  // A fake payment step: counts charges, then lets the route run.
+  function setup(opts?: Parameters<typeof paidOnce>[1]) {
+    let charges = 0;
+    const mw = paidOnce((_req, _res, next) => { charges += 1; next(); }, opts);
+    const call = (headers: Record<string, string>, body?: unknown, status = 200) => {
+      const req = Object.assign(mockReq({ method: "POST", url: "/v1/chat", headers }), { body });
+      const out = mockRes();
+      const ran = run(mw, req, out.res);
+      out.res.status(status).json({ answer: Math.random() });
+      out.finish();
+      return { ran, replay: out.headers["idempotent-replay"] };
+    };
+    return { call, charges: () => charges };
+  }
+  const k = { "Idempotency-Key": "abc" };
+
+  it("charges once, then re-runs the route without charging", () => {
+    const s = setup();
+    expect(s.call(k, { q: 1 })).toEqual({ ran: true, replay: undefined });
+    expect(s.call(k, { q: 1 })).toEqual({ ran: true, replay: "true" });
+    expect(s.charges()).toBe(1);
+  });
+  it("allows only one free re-run by default", () => { const s = setup(); s.call(k, { q: 1 }); s.call(k, { q: 1 }); s.call(k, { q: 1 }); expect(s.charges()).toBe(2); });
+  it("a different body with the same key is charged", () => { const s = setup(); s.call(k, { q: 1 }); s.call(k, { q: 2 }); expect(s.charges()).toBe(2); });
+  it("a request without a key is always charged", () => { const s = setup(); s.call({}, { q: 1 }); s.call({}, { q: 1 }); expect(s.charges()).toBe(2); });
+  it("a payment that did not go through is not remembered", () => { const s = setup(); s.call(k, { q: 1 }, 402); s.call(k, { q: 1 }); expect(s.charges()).toBe(2); });
+  it("forgets after the ttl", () => { let t = 0; const s = setup({ ttlMs: 1000, now: () => t }); s.call(k, { q: 1 }); t = 2000; s.call(k, { q: 1 }); expect(s.charges()).toBe(2); });
 });

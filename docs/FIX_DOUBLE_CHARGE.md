@@ -16,6 +16,16 @@ app.use(paymentMiddleware(/* ... */));
 
 Only successful (2xx) responses are stored, so a 402 or an error is never replayed. The answer is stored only after the response has gone out, so a payment that fails to settle is not remembered as paid. Anyone who knows a key gets its stored answer, so buyers should use random keys. Requests without the header pass through unchanged.
 
+## If you must not store answers
+Sellers of private data (LLM answers, personal records) can use `paidOnce` instead. It keeps only a hash of the request and a counter, never the request or the answer. A retry with the same key and the same request skips the payment step and runs your route again:
+
+```ts
+import { paidOnce } from "./seller-kit.js";
+app.post("/v1/chat", express.json(), paidOnce(paymentMiddleware(/* ... */)), handler);
+```
+
+The cost is yours: one free re-run per paid request, within ten minutes.
+
 ## The limit
 The cache is in memory. It lives in one server process and is lost on restart. If you run several instances, they do not share it: use a shared store (for example Redis) so every instance sees the same keys.
 

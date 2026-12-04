@@ -85,7 +85,9 @@ export async function probeSeller(url: string, d: ProbeDeps, request: PaidReques
   // The retry. Ask again without paying, to see what the seller quotes now, then let the client pay if asked.
   const requote = await f(url, init);
   const quote2 = requote.status === 402 ? parseQuote(requote.headers.get("payment-required"), d.network) : null;
-  const second = await d.buyer.pay(url, key, request);
+  // If the seller already answers the repeat without asking for money, that is the retry: do not ask a third time
+  // (a seller may allow only one free re-run per paid request).
+  const second = requote.ok ? { res: requote, txId: undefined } : await d.buyer.pay(url, key, request);
   const secondSettled = second.txId !== first.txId && (await settled(second.txId, d.fetchTx, wait));
 
   return {
