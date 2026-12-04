@@ -117,7 +117,7 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
   <div class="scroll"><table><thead><tr><th>Tested (UTC)</th><th>Seller</th><th>Result</th><th>Settled payments</th><th>Test paid for by</th><th>Log</th></tr></thead><tbody id="history"><tr><td colspan="6" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
   <details id="fixwrap" hidden>
     <summary>Our own test sellers (<span id="fixcount">0</span> runs)</summary>
-    <p class="mut" style="margin-bottom:10px;font-size:15px">Two sellers we run ourselves with a known behaviour, used to check the test itself. Money paid to them is our own spend, never income.</p>
+    <p class="mut" style="margin-bottom:10px;font-size:15px">Two sellers we run ourselves with a known behaviour, used to check the test itself. Money paid to them is our own spend, never income.<span id="demonote"></span></p>
     <div class="scroll"><table><thead><tr><th>Fixture seller</th><th>Retry-safe</th><th>Settled payments</th><th>Tested (UTC)</th><th>Log</th></tr></thead><tbody id="fixtures"></tbody></table></div>
   </details>
 </section>
@@ -179,7 +179,7 @@ document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("clic
     if (!r.ok) throw new Error(j.error || "the test did not finish");
     const v = verdict[j.retrySafe] || verdict.unknown, n = j.payments.length;
     out.innerHTML = `<strong>${v[1]}.</strong> ${n} payment${n === 1 ? "" : "s"} settled for one order: ${j.payments.map((p) => txLink(p)).join(", ")}.`
-      + (j.hcs ? ` Logged as ${logLink({ topic: j.hcs.topicId, seq: j.hcs.sequence })}.` : "") + " This was our own demo seller, so it is not counted as an outside seller.";
+      + (j.hcs ? ` Logged as ${logLink({ topic: j.hcs.topicId, seq: j.hcs.sequence })}.` : "") + " This was our own demo seller, so it is not counted in the numbers on this page.";
   } catch (e) { out.textContent = "Could not run the test: " + e.message; }
   finally { clearInterval(tick); all.forEach((x) => { x.disabled = false; }); }
 }));
@@ -207,7 +207,9 @@ function receipt(kind, title, steps, totalLabel, total, foot) {
 
 function render(ms) {
   const tests = ms.filter((m) => m.kind === "seller_test" && Array.isArray(m.payments));
-  const real = tests.filter((t) => !isFixture(t)), fix = tests.filter(isFixture);
+  // Free demo runs started from this page are logged, but they are kept out of every number and table here.
+  const demos = tests.filter((t) => t.demo), counted = tests.filter((t) => !t.demo);
+  const real = counted.filter((t) => !isFixture(t)), fix = counted.filter(isFixture);
   // Latest result per real seller, newest first.
   const latest = [...new Map(real.map((t) => [t.seller, t])).values()].reverse();
   const runs = (seller) => real.filter((t) => t.seller === seller).length;
@@ -217,7 +219,7 @@ function render(ms) {
   const everTwice = latest.filter((t) => real.some((x) => x.seller === t.seller && x.retrySafe === "no"));
   const fixed = everTwice.filter((t) => t.retrySafe === "yes");
   const un = ms.filter((m) => m.kind === "unguarded_retry").pop(), gd = ms.filter((m) => m.kind === "guarded_retry").pop();
-  const payCount = tests.reduce((n, t) => n + t.payments.length, 0) + (un ? un.payments.filter(Boolean).length : 0) + (gd ? 1 : 0);
+  const payCount = counted.reduce((n, t) => n + t.payments.length, 0) + (un ? un.payments.filter(Boolean).length : 0) + (gd ? 1 : 0);
 
   // Income is only a test another account paid for. Tests we bought ourselves are marked ownRequest and never counted.
   const bought = real.filter((t) => t.requestedBy && t.ownRequest === false);
@@ -280,6 +282,7 @@ function render(ms) {
 
   document.getElementById("fixwrap").hidden = fix.length === 0;
   document.getElementById("fixcount").textContent = fix.length;
+  document.getElementById("demonote").textContent = demos.length ? ` Free demo runs from the "Try it yourself" buttons (${demos.length} so far) are logged as well, but are not listed or counted on this page.` : "";
   document.getElementById("fixtures").innerHTML = [...fix].reverse().map((t) => { const [cls] = verdict[t.retrySafe] || verdict.unknown;
     return `<tr><td class="mono">${esc(t.seller)}</td><td><span class="tag ${cls}">${esc(t.retrySafe)}</span></td><td>${t.payments.map((p) => txLink(p)).join("<br>") || "–"}</td><td>${when(t.testedAt)}</td><td>${logLink(t)}</td></tr>`; }).join("");
 
