@@ -65,6 +65,11 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
     next();
   });
 
+  // Reject a bad seller url before asking for money, so nobody pays for a test that cannot run.
+  app.get("/test", (req, res, next) => {
+    try { checkSellerUrl(req.query.url, o.allowLocalSellers); next(); } catch (e) { res.status(400).json({ error: (e as Error).message }); }
+  });
+
   app.use(paymentMiddleware({
     "GET /test": hbar(env.testFeeTinybars, agent.id, "One Shopper seller test: paid purchase plus retry test, result logged to HCS"),
     "GET /fixture/charges-again/quote": hbar(env.priceTinybars, fixturePayTo, "Fixture seller: charges every payment"),

@@ -4,3 +4,5 @@ dist
 .env.*
 !.env.example
 .guard-ledger.json
+.vercel
+.env*

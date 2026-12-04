@@ -48,6 +48,19 @@ Live: https://shopper-board-pink.vercel.app
 
 `web/index.html` is a single static page. It reads the HCS topic from the public Hedera mirror node in the browser and shows the retry demo and every seller test, each payment linked to HashScan. It has no backend and stores nothing, so what it shows is what is on Hedera. Open it locally with `python3 -m http.server -d web 4173`. Use `?topic=0.0.x` to point it at another topic.
 
+## Buy a test (live, Hedera testnet)
+Service: https://shopper-service-xi.vercel.app
+
+`GET /test?url=<your x402 seller url>` costs 1 HBAR, paid over x402. Shopper then buys from your seller with its own account (0.0.11727234), repeats the request with the same `Idempotency-Key` and a fresh payment on offer, logs the result to HCS topic 0.0.11727237 and returns it. The row appears on the board. It will not pay a seller more than 0.25 HBAR per call, and only tests public https URLs.
+
+From a clone of this repo, with a funded testnet ECDSA account in `CUSTOMER_ACCOUNT_ID` / `CUSTOMER_PRIVATE_KEY`:
+
+```
+npm run request-test -- https://shopper-service-xi.vercel.app https://your-seller.example/paid-route
+```
+
+Two fixture sellers run on the same host for trying it out: `/fixture/charges-again/quote` and `/fixture/retry-safe/quote` (0.01 HBAR). The retry-safe fixture keeps its served keys in memory, so it can forget them when the host restarts.
+
 ## Run
 ```bash
 npm i
