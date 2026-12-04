@@ -192,11 +192,16 @@ function render(ms) {
   const un = ms.filter((m) => m.kind === "unguarded_retry").pop(), gd = ms.filter((m) => m.kind === "guarded_retry").pop();
   const payCount = tests.reduce((n, t) => n + t.payments.length, 0) + (un ? un.payments.filter(Boolean).length : 0) + (gd ? 1 : 0);
 
+  // Income is only a test another account paid for. Tests we bought ourselves are marked ownRequest and never counted.
+  const bought = real.filter((t) => t.requestedBy && t.ownRequest === false);
+  const income = bought.reduce((n, t) => n + Number(t.feeTinybars || 0), 0);
+
   document.getElementById("stats").innerHTML = [
     ["", latest.length, latest.length === 1 ? "outside seller tested" : "outside sellers tested"],
     ["bad", everTwice.length, "charged twice on a retry"],
     ["ok", fixed.length, "fixed it and passed a re-test"],
     ["", payCount, "payments checked on Hedera"],
+    ["ok", bought.length, (bought.length === 1 ? "paid test" : "paid tests") + " from outside accounts" + (income ? " (" + hbarOf(String(income)) + " HBAR earned)" : "")],
   ].map(([c, n, l]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join("");
 
   const cards = [];

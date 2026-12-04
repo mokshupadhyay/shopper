@@ -55,6 +55,8 @@ Service: https://shopper-service-xi.vercel.app
 
 `GET /test?url=<your x402 seller url>` costs 1 HBAR, paid over x402. Shopper then buys from your seller with its own account (0.0.11727234), repeats the request with the same `Idempotency-Key` and a fresh payment on offer, logs the result to HCS topic 0.0.11727237 and returns it. The row appears on the board. It will not pay a seller more than 0.25 HBAR per call, and only tests public https URLs.
 
+**Customers so far (4 Dec 2026): one outside agent, 2 paid tests, 2 HBAR.** Account `0.0.11725703`, which is also the pay-to account of the seller it asked us to test (`wader-agent`, a pool health report seller), bought a test at 13:05 UTC (fee `0.0.11727236@1796389496.050708590`) and found it charged twice, then bought a re-test at 13:12 UTC (fee `0.0.11727236@1796389935.178021707`) that passed. We did not arrange this purchase and do not know the team. Four earlier fee payments came from our own developer account `0.0.11714007` while checking the service; those are not income and the board labels them.
+
 From a clone of this repo, with a funded testnet ECDSA account in `CUSTOMER_ACCOUNT_ID` / `CUSTOMER_PRIVATE_KEY`:
 
 ```
