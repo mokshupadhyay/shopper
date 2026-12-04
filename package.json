@@ -12,7 +12,8 @@
     "probe": "tsx src/probe-cli.ts",
     "setup:agent": "tsx scripts/setup-agent.ts",
     "service": "tsx src/index.ts",
-    "request-test": "tsx src/request-test.ts"
+    "request-test": "tsx src/request-test.ts",
+    "report": "tsx src/report-cli.ts"
   },
   "keywords": [],
   "author": "",
