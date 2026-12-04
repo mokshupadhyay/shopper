@@ -8,7 +8,8 @@
     "seller": "tsx src/seller.ts",
     "demo": "tsx src/demo.ts",
     "topic": "tsx src/hcs.ts create",
-    "setup": "tsx scripts/setup-accounts.ts"
+    "setup": "tsx scripts/setup-accounts.ts",
+    "probe": "tsx src/probe-cli.ts"
   },
   "keywords": [],
   "author": "",

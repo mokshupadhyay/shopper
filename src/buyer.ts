@@ -18,7 +18,7 @@ export function fileLedger(path = ".guard-ledger.json"): Ledger {
 
 export interface Buyer {
   /** Plain x402 client: pays whenever the seller asks. */
-  pay(url: string): Promise<{ res: Response; txId?: string }>;
+  pay(url: string, idempotencyKey?: string): Promise<{ res: Response; txId?: string }>;
   /** Guarded: pays only if no earlier payment for this request settled or could still settle. */
   payGuarded(url: string): Promise<{ verdict: Verdict; res?: Response; txId?: string }>;
 }
@@ -41,19 +41,20 @@ export function createBuyer(o: { accountId: string; privateKey: string; network:
   const paidFetch = wrapFetchWithPayment(fetch, client);
   const fetchTx = o.fetchTx ?? mirrorFetcher(mirrorNodeUrlForNetwork(o.network));
 
-  const pay = async (url: string, key?: string) => {
+  // `record` = also write the payment into the guard's ledger under this key.
+  const pay = async (url: string, key?: string, record = false) => {
     lastTx = undefined;
     const res = await paidFetch(url, key ? { headers: { "idempotency-key": key } } : undefined);
-    if (lastTx && key) o.ledger.add(key, lastTx);
+    if (lastTx && key && record) o.ledger.add(key, lastTx);
     return { res, txId: lastTx };
   };
   return {
-    pay: (url) => pay(url),
+    pay: (url, idempotencyKey) => pay(url, idempotencyKey),
     async payGuarded(url) {
       const key = requestKey(o.salt, "GET", url);
       const verdict = await reconcileAll(o.ledger.get(key), fetchTx);
       if (verdict.action !== "pay") return { verdict };
-      return { verdict, ...(await pay(url, key)) };
+      return { verdict, ...(await pay(url, key, true)) };
     },
   };
 }

@@ -31,6 +31,18 @@ Both outcomes are logged to Hedera Consensus Service topic [0.0.11726902](https:
 
 Accounts: buyer `0.0.11714007`, fixture seller `0.0.11726896`, facilitator (fee payer) `0.0.11726897`. The transaction ids start with the facilitator's account because it pays the network fee; the 0.01 HBAR moves from the buyer to the seller.
 
+## The seller test
+`npm run probe -- <seller url>` buys from an x402 seller as a real customer, then repeats the same request with the same idempotency key and a fresh payment on offer. It records whether the buyer was charged a second time, and logs the result to the HCS topic.
+
+Checked against our two fixture sellers, whose behaviour we know (4 Dec 2026, testnet):
+
+| Fixture seller | Known behaviour | Test result | HCS message |
+|---|---|---|---|
+| `SELLER_MODE=charges-again` | charges every payment | retry-safe: **no**, 2 settled payments ([1](https://hashscan.io/testnet/transaction/0.0.11726897@1796379630.996976919), [2](https://hashscan.io/testnet/transaction/0.0.11726897@1796379638.966083307)) | #3 |
+| `SELLER_MODE=retry-safe` | serves a repeated key from the first paid result | retry-safe: **yes**, 1 settled payment ([1](https://hashscan.io/testnet/transaction/0.0.11726897@1796379647.583015828)) | #4 |
+
+Two fixtures is a check that the test reads the truth correctly, not a survey of real sellers.
+
 ## Run
 ```bash
 npm i
