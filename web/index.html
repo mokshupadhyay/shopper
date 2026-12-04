@@ -224,7 +224,7 @@ function render(ms) {
         <div><dt>Public log entry</dt><dd>${logLink(t)}</dd></div>
         ${prev ? `<div><dt>Before the fix</dt><dd><span class="tag ${(verdict[prev.retrySafe] || verdict.unknown)[0]}">${(verdict[prev.retrySafe] || verdict.unknown)[1]}</span><br><span class="mut" style="font-size:13.5px">${when(prev.testedAt)} · ${prev.payments.map((p, i) => txLink(p, "payment " + (i + 1))).join(" · ")}</span></dd></div>` : ""}
         ${ens ? `<div><dt>ENS name (expires ${when(ens.expiresAt)})</dt><dd class="mono">${esc(ens.name)}</dd></div>` : ""}
-        ${t.requestedBy ? `<div><dt>Test paid for by</dt><dd class="mono">${esc(t.requestedBy)}</dd></div>` : ""}
+        ${t.requestedBy ? `<div><dt>Test paid for by</dt><dd><span class="mono">${esc(t.requestedBy)}</span>${t.ownRequest ? '<br><span class="mut" style="font-size:13.5px">our own account, not income</span>' : ""}</dd></div>` : ""}
       </dl></article>`;
   }).join("") || '<div class="skel">No outside seller tested on this log yet.</div>';
 

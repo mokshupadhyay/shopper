@@ -6,13 +6,17 @@ import express, { type Express, type Request } from "express";
 import { paymentMiddleware, x402ResourceServer } from "@x402/express";
 import { Transaction, mirrorNodeUrlForNetwork } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
+import ensConfig from "../ens.json" with { type: "json" };
+import { badgeSvg } from "./badge.js";
 import { createBuyer, type Ledger } from "./buyer.js";
+import { publishResult, sellerLabel, type EnsConfig } from "./ens.js";
 import { env } from "./env.js";
 import { localFacilitator } from "./facilitator.js";
 import { mirrorFetcher } from "./guard.js";
 import { logToTopic } from "./hcs.js";
 import { probeSeller } from "./probe.js";
 
+const RESULT_TTL_MS = 24 * 60 * 60 * 1000; // how long a result stands, on ENS and on the badge
 const MAX_SELLER_PRICE_TINYBARS = "25000000"; // Shopper will not pay a seller more than 0.25 HBAR per call during a test
 const memoryLedger = (): Ledger => { const m = new Map<string, string[]>(); return { get: (k) => m.get(k) ?? [], add: (k, t) => void m.set(k, [...(m.get(k) ?? []), t]) }; };
 
@@ -55,6 +59,25 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
     test: { method: "GET", path: "/test?url=<your x402 seller url>", priceTinybars: env.testFeeTinybars, asset: "HBAR", network: env.network, payTo: agent.id },
     fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], hcsTopic: env.topicId ?? null,
   }));
+  // A badge for a seller's README, drawn from the latest logged test of that seller. Free.
+  app.get("/badge", async (req, res) => {
+    const seller = typeof req.query.seller === "string" ? req.query.seller : "";
+    let latest: { retrySafe: "yes" | "no" | "unknown"; testedAt: string } | null = null;
+    try {
+      let next: string | null = `/api/v1/topics/${env.topicId}/messages?limit=100&order=desc`;
+      for (let page = 0; next && !latest && page < 5; page++) {
+        const j = (await (await fetch(mirrorNodeUrlForNetwork(env.network) + next)).json()) as { messages?: { message: string }[]; links?: { next?: string | null } };
+        for (const m of j.messages ?? []) {
+          try { const t = JSON.parse(Buffer.from(m.message, "base64").toString("utf8")); if (t.kind === "seller_test" && t.seller === seller) { latest = t; break; } } catch { /* not ours */ }
+        }
+        next = j.links?.next ?? null;
+      }
+    } catch { /* mirror node unreachable: fall through to "unknown" */ }
+    const expired = latest ? Date.now() - Date.parse(latest.testedAt) > RESULT_TTL_MS : false;
+    res.set("content-type", "image/svg+xml").set("cache-control", "public, max-age=300")
+      .send(badgeSvg(latest ? { retrySafe: latest.retrySafe, testedAt: latest.testedAt, expired } : { retrySafe: "unknown", testedAt: "" }));
+  });
+
   app.get("/health", (_req, res) => res.json({ ok: true, fixture: true })); // fixture: true = sellers under /fixture are ours
 
   // retry-safe fixture: a repeated Idempotency-Key is served from the first paid result, before any payment is asked for.
@@ -91,9 +114,22 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
       const result = await probeSeller(target.toString(), { buyer, fetchTx });
       const self = `${req.protocol}://${req.get("host")}`;
       const fixture = target.toString().startsWith(`${self}/fixture/`) || target.pathname.startsWith("/fixture/") && target.host === req.get("host");
-      const record = { kind: "seller_test", fixture, requestedBy: payerOf(req), feeTinybars: env.testFeeTinybars, ...result };
+      // A test bought from one of our own accounts is a self-test: it is marked so it is never read as income.
+      const requestedBy = payerOf(req);
+      const own = (process.env.OWN_ACCOUNT_IDS ?? process.env.BUYER_ACCOUNT_ID ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+      const record = { kind: "seller_test", fixture, requestedBy, ownRequest: requestedBy !== null && own.includes(requestedBy), feeTinybars: env.testFeeTinybars, ...result };
       const logged = env.topicId ? await logToTopic(env.topicId, record) : null;
-      res.json({ ...record, hcs: logged && { topicId: env.topicId, sequence: logged.sequence } });
+      // The result also becomes an expiring ENSv2 name. A failure here must not lose a test the customer paid for.
+      let ens: { name: string; expiresAt: string } | { error: string } | null = null;
+      if (!fixture && process.env.ENS_PRIVATE_KEY && logged && env.topicId) {
+        try {
+          const hcsRef = `${env.topicId}#${logged.sequence}`;
+          const out = await publishResult(ensConfig as EnsConfig, sellerLabel(result.seller), { retrySafe: result.retrySafe, delivered: result.delivered, testedAt: result.testedAt, seller: result.seller, hcs: hcsRef }, new Date(Date.now() + RESULT_TTL_MS));
+          await logToTopic(env.topicId, { kind: "ens_published", seller: result.seller, name: out.name, expiresAt: out.expiresAt, test: hcsRef, txs: out.txs });
+          ens = { name: out.name, expiresAt: out.expiresAt };
+        } catch (e) { ens = { error: (e as Error).message.slice(0, 200) }; }
+      }
+      res.json({ ...record, hcs: logged && { topicId: env.topicId, sequence: logged.sequence }, ens });
     } catch (e) {
       // A failed test still costs the caller the fee, so say exactly what went wrong.
       res.status(502).json({ error: "the test could not be completed", detail: (e as Error).message.slice(0, 300) });
