@@ -69,7 +69,9 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   const mirror = mirrorNodeUrlForNetwork(env.network), dailyLimits = env.dailyLimits();
   // The agent's daily limit. Its total is read from Hedera, so every instance of this service sees the same number.
   const gate = hederaGate(mirror, agent.id, dailyLimits, env.ownAccounts());
-  const buyer = createBuyer({ accountId: agent.id, privateKey: agent.key, network: env.network, ledger: memoryLedger(), salt: "service", maxTinybarsPerPayment: MAX_SELLER_PRICE_TINYBARS, extraAssets: env.extraAssets, daily: gate });
+  // A new buyer for every test. A buyer remembers the payment it is making, so two tests running at the same time
+  // on one buyer could report each other's transaction ids. The daily limit is shared: every buyer uses the same gate.
+  const newBuyer = () => createBuyer({ accountId: agent.id, privateKey: agent.key, network: env.network, ledger: memoryLedger(), salt: "service", maxTinybarsPerPayment: MAX_SELLER_PRICE_TINYBARS, extraAssets: env.extraAssets, daily: gate });
   const fetchTx = mirrorFetcher(mirror);
   const hbar = (amount: string, payTo: string, description: string) => ({ accepts: [{ scheme: "exact" as const, network, payTo, price: { amount, asset: "0.0.0" } }], description });
 
@@ -128,7 +130,7 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
     try {
       const host = req.get("host") ?? "";
       const self = `${/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https"}://${host}`;
-      const result = await probeSeller(`${self}/fixture/${which}/quote`, { buyer, fetchTx, network: env.network });
+      const result = await probeSeller(`${self}/fixture/${which}/quote`, { buyer: newBuyer(), fetchTx, network: env.network });
       // fixture + ownRequest keep a demo run out of every "outside" number on the board.
       const record = { kind: "seller_test", fixture: true, demo: true, requestedBy: null, ownRequest: true, feeTinybars: "0", ...result };
       const logged = env.topicId ? await logToTopic(env.topicId, record) : null;
@@ -214,7 +216,7 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
     if (done === null) return void res.status(409).json({ error: "a paid request with this Idempotency-Key is already running or has finished. You have not been charged again. Repeat the request without a payment to get its result." });
     let body: object | null = null;
     try {
-      const result = await probeSeller(target.toString(), { buyer, fetchTx, network: env.network });
+      const result = await probeSeller(target.toString(), { buyer: newBuyer(), fetchTx, network: env.network });
       const self = `${req.protocol}://${req.get("host")}`;
       const fixture = target.toString().startsWith(`${self}/fixture/`) || target.pathname.startsWith("/fixture/") && target.host === req.get("host");
       // A test bought from one of our own accounts is a self-test: it is marked so it is never read as income.
