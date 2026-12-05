@@ -79,6 +79,26 @@ describe("books: what the agent earned and spent, from its transactions", () => 
   });
 });
 
+describe("books: one line for every payment from or to an outside account", () => {
+  it("lists income and spending with the transaction each came from, and nothing else", () => {
+    const paid = tx(THEIR_FEE_PAYER, [[CUSTOMER, -HBAR], [AGENT, HBAR]]), bought = tx(THEIR_FEE_PAYER, [], { tokens: [[AGENT, -10_000], [SELLER, 10_000]] });
+    paid.consensus_timestamp = "1796400010.000000001"; bought.consensus_timestamp = "1796400020.000000002";
+    const b = books([paid, bought, tx(DEV, [[DEV, -5 * HBAR], [AGENT, 5 * HBAR]]), tx(AGENT, [], { fee: 1_000_000 }), tx(FAUCET, [], { tokens: [[FAUCET, -20_000_000], [AGENT, 20_000_000]] })], o);
+    expect(b.lines).toEqual([
+      { tx: paid.transaction_id, at: "1796400010.000000001", account: CUSTOMER, unit: "hbar", amount: HBAR },
+      { tx: bought.transaction_id, at: "1796400020.000000002", account: SELLER, unit: "token", amount: -10_000 },
+    ]);
+  });
+  it("the lines add up to what was earned and spent", () => {
+    const b = books([tx(THEIR_FEE_PAYER, [[CUSTOMER, -HBAR], [AGENT, HBAR]]), tx(AGENT, [[AGENT, -20_000_000], [SELLER, 20_000_000]], { fee: 70_000 }), tx(THEIR_FEE_PAYER, [[AGENT, -10_000_000], [CUSTOMER, 10_000_000]]),
+      tx(AGENT, [[AGENT, -HBAR], [SELLER, HBAR]], { result: "INSUFFICIENT_PAYER_BALANCE" })], o);
+    const sum = (sign) => b.lines.filter((l) => l.unit === "hbar" && Math.sign(l.amount) === sign).reduce((n, l) => n + l.amount, 0);
+    expect(sum(1)).toBe(b.earned.hbar);
+    expect(-sum(-1)).toBe(b.spent.hbar);
+    expect(b.lines).toHaveLength(3); // the failed transaction moved nothing
+  });
+});
+
 describe("feesPaid: network fees an account paid", () => {
   it("adds up only the transactions that account paid for, failed ones included", () => {
     const txs = [tx(AGENT, [], { fee: 100 }), tx(AGENT, [], { fee: 30, result: "BUSY" }), tx(THEIR_FEE_PAYER, [[CUSTOMER, -HBAR], [AGENT, HBAR]], { fee: 999 })];
