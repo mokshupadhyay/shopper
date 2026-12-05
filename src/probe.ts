@@ -3,6 +3,8 @@
 //   2. pay and call              -> was the payment settled, and was something delivered?
 //   3. same request, same key, a FRESH payment offered -> is the buyer charged a second time?
 // Step 3 is the retry test. A buyer whose answer was lost will do exactly this.
+// "Same key" = the same Idempotency-Key header and, for a seller that declares the payment-identifier extension,
+// the same id inside both payments (see buyer.ts).
 import { createHash, randomUUID } from "node:crypto";
 import { requestInit, type Buyer, type PaidRequest } from "./buyer.js";
 import type { FetchTx, MirrorTx } from "./guard.js";
