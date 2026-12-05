@@ -10,11 +10,13 @@ import ensConfig from "../ens.json" with { type: "json" };
 import { badgeSvg } from "./badge.js";
 import { createBuyer, type Ledger } from "./buyer.js";
 import { agentRecords } from "./agent-profile.js";
-import { publicClient, publishResult, sellerLabel, type EnsConfig } from "./ens.js";
+import { publicClient, publishResult, readSeller, sellerLabel, type EnsConfig } from "./ens.js";
 import { env } from "./env.js";
 import { localFacilitator } from "./facilitator.js";
 import { mirrorFetcher } from "./guard.js";
 import { logToTopic } from "./hcs.js";
+import { nameView, parseLabels, type NameView } from "./names.js";
+import type { SellerRecord } from "./policy.js";
 import { parseQuote, probeSeller, type Quote } from "./probe.js";
 import { KeyReused, PAYMENT_IDENTIFIER, findLogged, keyHash, paymentIdOf, paymentIdentifierDeclaration, replayStore, requestKeyOf } from "./replay.js";
 import { hederaGate } from "./spend.js";
@@ -80,7 +82,7 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
     name: "Shopper", what: "Pays an x402 seller as a real customer, repeats the request, and records on Hedera whether the retry was charged twice.",
     test: { method: "GET", path: "/test?url=<your x402 seller url>", priceTinybars: env.testFeeTinybars, asset: "HBAR", network: env.network, payTo: agent.id,
       retry: "Send an Idempotency-Key header (16 to 200 characters, for example a UUID), or an id inside the payment as the x402 payment-identifier extension describes. A repeat with the same key or id gets the first paid result back and is not charged again." },
-    fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], demo: "GET /demo?seller=charges-again|retry-safe (free: runs the test on our own fixture seller)", limits: "GET /limits (free: what the agent may spend and has spent in the last 24 hours)", agent: "GET /agent (free: Shopper's own ENS records, read from Sepolia)", hcsTopic: env.topicId ?? null,
+    fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], demo: "GET /demo?seller=charges-again|retry-safe (free: runs the test on our own fixture seller)", limits: "GET /limits (free: what the agent may spend and has spent in the last 24 hours)", agent: "GET /agent (free: Shopper's own ENS records, read from Sepolia)", names: "GET /names?labels=a,b (free: what a buyer would read from those seller names on Sepolia right now, and its decision)", hcsTopic: env.topicId ?? null,
   }));
   // A badge for a seller's README, drawn from the latest logged test of that seller. Free.
   app.get("/badge", async (req, res) => {
@@ -114,6 +116,33 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
       }
       res.json(agentName.body);
     } catch (e) { res.status(503).json({ error: "could not read the name from Sepolia", detail: (e as Error).message.slice(0, 200) }); }
+  });
+
+  // What a buyer would read from seller names right now, taken from the ENSv2 registry on Sepolia, not from our log.
+  // The buyer's answer is the buyer's own `decide`. Free. Kept for a minute per name, a few names read at a time, so a
+  // page load does not flood the public RPC.
+  const nameCache = new Map<string, { at: number; record: SellerRecord | null }>(); // the raw chain read; the state is worked out fresh each time
+  app.get("/names", async (req, res) => {
+    res.set("access-control-allow-origin", "*");
+    let labels: string[];
+    try { labels = parseLabels(req.query.labels); } catch (e) { res.status(400).json({ error: (e as Error).message }); return; }
+    try {
+      const cfg = ensConfig as EnsConfig, names: NameView[] = [];
+      for (let i = 0; i < labels.length; i += 4) {
+        names.push(...await Promise.all(labels.slice(i, i + 4).map(async (label) => {
+          const hit = nameCache.get(label);
+          let record: SellerRecord | null;
+          if (hit && Date.now() - hit.at < 60_000) record = hit.record;
+          else {
+            record = await readSeller(cfg, label);
+            if (nameCache.size > 300) nameCache.clear();
+            nameCache.set(label, { at: Date.now(), record });
+          }
+          return nameView(label, cfg.parent, record, new Date());
+        })));
+      }
+      res.json({ parent: cfg.parent, chain: "sepolia", registry: cfg.registry, readAt: new Date().toISOString(), names });
+    } catch (e) { res.status(503).json({ error: "could not read the names from Sepolia", detail: (e as Error).message.slice(0, 200) }); }
   });
 
   app.get("/health", (_req, res) => res.json({ ok: true, fixture: true })); // fixture: true = sellers under /fixture are ours
