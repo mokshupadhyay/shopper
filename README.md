@@ -34,7 +34,7 @@ Both outcomes are logged to Hedera Consensus Service topic [0.0.11726902](https:
 Accounts: buyer `0.0.11714007`, fixture seller `0.0.11726896`, facilitator (fee payer) `0.0.11726897`. The transaction ids start with the facilitator's account because it pays the network fee; the 0.01 HBAR moves from the buyer to the seller.
 
 ## The seller test
-`npm run probe -- <seller url>` buys from an x402 seller as a real customer, then repeats the same request with the same idempotency key and a fresh payment on offer. It records whether the buyer was charged a second time, and logs the result to the HCS topic.
+`npm run probe -- <seller url>` buys from an x402 seller as a real customer, then repeats the same request with the same idempotency key and a fresh payment on offer. It records whether the buyer was charged a second time, and logs the result to the HCS topic. The key is sent as an `Idempotency-Key` header. For a seller whose 402 declares the x402 `payment-identifier` extension it is also sent as the id inside both payments (since 5 Dec 2026, 14:00 UTC; no seller tested before that was reported as charging twice while declaring the extension).
 
 Sellers that take a JSON POST are tested with `npm run probe -- <seller url> --post '<json body>'`; the same body goes out on every call and is never logged. The buyer pays in HBAR, or in testnet USDC (`0.0.429274`) up to 0.05 USDC per payment once `npm run setup:usdc` has associated the agent account with the token. First USDC seller tested on 4 Dec 2026: Rhizo, an LLM inference seller (HCS `0.0.11727237` #17).
 
