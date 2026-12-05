@@ -65,7 +65,7 @@ ENS, "Best Integration of AI Agents with ENSv2"
 | Requirement | Where we stand (5 Dec 2026) |
 |---|---|
 | It is obvious how ENS improves the agent's identity or discoverability, not a cosmetic add-on | Yes. A buyer reads the seller's name before paying and refuses when it is missing, expired, revoked or not retry-safe. The agent's own name carries the ENSIP-26 records. |
-| Names registered on Sepolia or mainnet, and they resolve | Sepolia. Seller names expire after 24 hours by design, so re-run the tests shortly before submitting, and again while judging is open, or the judges see expired names. |
+| Names registered on Sepolia or mainnet, and they resolve | Sepolia. Seller names expire after 24 hours by design. For judging, the latest results were re-published on 6 Dec 2026 (00:51 to 00:58 IST) with a 72 hour expiry, so the 10 names are Active until about 9 Dec 01:00 IST. If judges may look later, re-run `npm run ens -- publish 0.0.11727237 <seq> 72` (no new test needed). |
 | The demo works, with no hard-coded values | Yes. The board reads the agent's records live from Sepolia through `GET /agent`. |
 | A link to a working live demo (a video alone does not qualify) | https://shopper-board-pink.vercel.app |
 | Bonus: mainnet | No. |
@@ -127,7 +127,7 @@ Hedera:
 ENS (ENSv2 on Sepolia):
 
 - Shopper owns `x402shopper.eth` with its own registry and its own permissioned resolver.
-- Each tested seller is a subname that carries the result as text records and expires after 24 hours. A failed re-test unregisters the name.
+- Each tested seller is a subname that carries the result as text records and expires after 24 hours (72 hours for the judging copy, published 6 Dec 2026). A failed re-test unregisters the name.
 - The agent describes itself with the ENSIP-26 agent records (`agent-context`, `agent-endpoint[web]`, `agent-endpoint[x402]`).
 - A buyer reads the registry state first, then the records, and refuses a seller whose name is missing, expired, revoked or not retry-safe. We found that after expiry the resolver still returned the old record, which is why the registry state is read first.
 
@@ -199,7 +199,7 @@ Paste one block per prize on the last step of the form. Check each sentence is s
 ### ENS: how we used it
 
 - Shopper owns `x402shopper.eth` on ENSv2 Sepolia, with its own registry and its own permissioned resolver.
-- Each tested seller is a subname that carries the test result as text records and expires after 24 hours. A failed re-test unregisters the name.
+- Each tested seller is a subname that carries the test result as text records and expires after 24 hours. A failed re-test unregisters the name. For judging we re-published the latest result of each seller that has a name (and of our two fixtures) on 6 Dec 2026, 00:51 to 00:58 IST, with a 72 hour expiry instead of 24, without running any new test; those names read Active until 9 Dec, about 00:51 to 00:58 IST.
 - A buyer agent reads the name before paying: the registry state first, then the records. It refuses a seller whose name is missing, expired, revoked or not retry-safe.
 - The agent describes itself with the ENSIP-26 records (`agent-context`, `agent-endpoint[web]`, `agent-endpoint[x402]`). The board reads them live.
 
@@ -237,9 +237,9 @@ The prize asks every team to send the Bloxchain Builder Feedback Form. Moksh sen
 2. The "what the team did" part of the AI section.
 3. The specs and prompts given to free-pi were not saved as files. Either add them to the repo (for example `docs/specs/`) or say in the AI section that they were given as chat prompts.
 4. Vivek: staked and confirmed on the team page?
-5. Seller names expire after 24 hours. Decide whether to re-run the tests once a day while judging is open.
+5. Seller names expire after 24 hours; the judging copy lasts 72 hours (see 7). Decide whether to re-publish again on Mon 7 Dec so they stay Active while judges look.
 7. ENS names expire 24 hours after publishing, so by the time judges look (from Mon 7 Dec) most show "Expired". Options: (a) re-publish the latest result of every seller on Sunday with a 24-hour expiry, (b) re-publish with a longer expiry, for example 72 hours, and say so openly, (c) re-test the sellers (each third-party test needs Moksh's yes). `npm run ens -- publish 0.0.11727237 <seq> <hours>` does (a) and (b) without testing anyone.
-   **Decided 5 Dec 2026 (Moksh): option (b), 72 hours, and say so openly.** Not done yet. Sunday 6 Dec, before recording: run `npm run ens -- publish 0.0.11727237 <seq> 72` for each seller's latest result, then add one sentence to this file and to the README that judging used a 72-hour expiry instead of the default 24 hours, with the date and time it was published.
+   **Decided 5 Dec 2026 (Moksh): option (b), 72 hours, and say so openly. Done 6 Dec 2026, 00:51 to 00:58 IST** (`npm run ens -- publish 0.0.11727237 <seq> 72` for each seller's latest result, no new tests; one run reverted at first and was repeated). The sentence is in the README and in the ENS paragraph of the submission text above. If judges look after 9 Dec, re-run the same command.
 6. The Bloxchain clearances on the gated token last 24 hours (the fixture clearance ends Sun 6 Dec 22:00 IST). The saved results and the transactions do not change, so the board section stays. Run `npm run blox -- clear 0.0.11727237 <seq>` again only if you want to show a live payment in the video.
 
 ## Before pasting

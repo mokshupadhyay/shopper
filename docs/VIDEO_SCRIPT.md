@@ -68,7 +68,7 @@ Speak at a calm pace: about 140 words a minute. Numbers in [brackets] are read o
 | 0:00 to 0:20 | Board headline | "An AI agent pays for something, the answer gets lost, and it retries. If the seller treats the retry as a new order, the agent pays twice. Shopper tests which sellers do that, with real testnet payments." |
 | 0:20 to 0:55 | The two receipts, then click "Try it yourself" and let it run | "Same request, same lost answer. A standard x402 client pays again. Our guard asks Hedera first. The first payment already settled, so it does not pay twice. This button runs it live, no wallet needed." (Keep talking while it loads: "here it asks Hedera, and here is the result.") |
 | 0:55 to 1:30 | Seller cards, then the "Every test we ran" table | "We did not test our own code. With their consent, we bought from other teams' agents at this hackathon. [N] sellers tested. [N] charged twice on the first try. [N] fixed it and passed a re-test. Every payment is a link you can check on Hedera." |
-| 1:30 to 2:05 | The "Shopper's own name" panel (`x402shopper.eth`), then the terminal: `npm run ens -- buy` on a revoked name, then on a current one | "For ENS: Shopper has its own name, in its own ENSv2 registry, with records that say what the agent does and where to reach it. Each tested seller is a subname that carries the test result, and it expires, so a buyer never reads an old result. Before paying, a buyer reads the name. This one is revoked: the buyer refuses and signs nothing. This one is current: it pays. The name is a test result, not a promise about the seller." |
+| 1:30 to 2:05 | The "Shopper's own name" panel (`x402shopper.eth`), then the terminal: `npm run ens -- buy` on the charges-twice fixture, then on the retry-safe fixture | "For ENS: Shopper has its own name, in its own ENSv2 registry, with records that say what the agent does and where to reach it. Each tested seller is a subname that carries the test result, and it expires, so a buyer never reads an old result. Before paying, a buyer reads the name. This seller charged twice, so its name says retry-safe no: the buyer refuses and signs nothing. This one is retry-safe: it pays. The name is a test result, not a promise about the seller." |
 | 2:05 to 2:40 | Income tile, then "The agent's books". Click one earned line and one paid line so HashScan opens | "For Hedera: this agent has its own account. Other teams pay one HBAR through x402 for a test. [N] paid tests came from outside accounts, and [N] of them were arranged with the other team: the board labels those. The books are worked out from the account on Hedera, not from our own log: earned, paid to the sellers it tested, network fees, and what is left. That is testnet money. Here is one payment in, and one out." |
 | 2:40 to 3:15 | "The same rule, enforced on-chain" section, then the allowed transaction and the "charged twice" refusal on Etherscan | "For Particle CS: the same buyer rule runs on-chain, in a governed Bloxchain Account on Sepolia. This seller passed its test, so the payment goes through. This one charged twice, so our gated token refuses it. The Account also refuses a token that is not on its list, and refuses the buyer key when it tries to change the rules. Bloxchain cannot run on Hedera yet, so this part pays stand-in addresses with a test token." |
 | 3:15 to 3:35 | GitHub repo, then the board link on screen | "It is open source and testnet only. The live board is open to anyone, with no wallet. Thanks for watching." |
@@ -83,7 +83,9 @@ Why another agent would pay (say it once, in the Hedera scene if there is time):
 | ENS | The name's purpose is clear (a buyer reads it before paying); one refusal and one payment; the live board link | 1:30 to 2:05, 3:15 to 3:35 |
 | Particle CS | One allowed and one refused action, enforced on-chain, with the Account and the gated token named | 2:40 to 3:15 |
 
-## Sunday order (replaces the 16:30 re-publish in `PLAN.md`)
+## Order of the day (replaces the 16:30 re-publish in `PLAN.md`)
+
+**Done on Sun 6 Dec 2026, 00:51 to 00:58 IST** (Moksh asked to record early): the latest result of each of the 8 sellers that have a name, and of our two fixtures, was re-published with a 72 hour expiry, so all 10 names are Active until Tue 9 Dec, about 00:51 to 00:58 IST (19:21 to 19:28 UTC on 8 Dec). No third-party test was run. Rhizo has no name (its latest result is "no"). The table below is the original plan, kept for the steps that are still open.
 
 The names must show Active on camera, so publish first and record after.
 
@@ -116,8 +118,8 @@ Tabs, in the order you use them (open them before you press record):
 7. GitHub repo: github.com/mokshupadhyay/shopper
 
 Terminal commands, in order:
-1. `npm run ens -- buy <the revoked fixture url>` (refuses, "revoked")
-2. `npm run ens -- buy <the retry-safe fixture url>` (pays, after fixture #45 is published)
+1. `npm run ens -- buy https://shopper-service-xi.vercel.app/fixture/charges-again/quote` (prints `retry-safe no`, then `REFUSED  no payment signed (not-retry-safe)`)
+2. `npm run ens -- buy https://shopper-service-xi.vercel.app/fixture/retry-safe/quote` (prints `retry-safe yes`, then `PAID  HTTP 200, payment 0.0.11727236@...`). Each takes about 4 seconds. The second pays 0.01 HBAR between our own accounts.
 
 Rehearsal: read the script once with a timer. Aim for 3:20 to 3:40. If you pass 3:50, cut the sentence about the books ("worked out from the account...") before you cut a scene.
 
