@@ -167,7 +167,7 @@ Paste one block per prize on the last step of the form. Check each sentence is s
 - A fee payer in the x402 flow worked well: a customer needs no HBAR for fees, and the transaction id is known before the payment is sent. That is what makes our guard possible.
 - Mirror node: following `links.next` on the transactions list with `order=asc` gave us empty pages. `order=desc` with a `timestamp=gte:` bound worked, so we use that.
 - `@x402/hedera` does not re-export the topic classes. We import them from the same SDK copy it depends on, and pin that version.
-- 4 of the 7 seller endpoints we tested charged twice on a retried request. A short idempotency example in the x402 on Hedera guide (the `payment-identifier` extension, or an `Idempotency-Key`) would prevent most of that.
+- 4 of the 9 seller endpoints we tested charged twice on a retried request. A short idempotency example in the x402 on Hedera guide (the `payment-identifier` extension, or an `Idempotency-Key`) would prevent most of that.
 
 ### ENS: how we used it
 
