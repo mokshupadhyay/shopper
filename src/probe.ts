@@ -5,7 +5,7 @@
 // Step 3 is the retry test. A buyer whose answer was lost will do exactly this.
 import { createHash, randomUUID } from "node:crypto";
 import { requestInit, type Buyer, type PaidRequest } from "./buyer.js";
-import type { FetchTx } from "./guard.js";
+import type { FetchTx, MirrorTx } from "./guard.js";
 import { toMirrorId } from "./guard.js";
 
 export interface Quote { network: string; asset: string; amount: string; payTo: string; advertisesIdempotency: boolean }
@@ -52,22 +52,28 @@ export function classifyRetry(f: { firstSettled: boolean; secondSettled: boolean
   return "unknown"; // not charged, but not served either
 }
 
-export interface ProbeDeps { buyer: Buyer; fetchTx: FetchTx; fetch?: typeof fetch; settleWaitMs?: number; now?: () => Date; network?: string }
+export interface ProbeDeps { buyer: Buyer; fetchTx: FetchTx; fetch?: typeof fetch; settleWaitMs?: number; pollMs?: number; now?: () => Date; network?: string }
 
-async function settled(txId: string | undefined, fetchTx: FetchTx, waitMs: number): Promise<boolean> {
+async function settled(txId: string | undefined, fetchTx: FetchTx, waitMs: number, pollMs: number): Promise<boolean> {
   if (!txId) return false;
   const until = Date.now() + waitMs;
   for (;;) {
-    const rows = await fetchTx(toMirrorId(txId));
+    let rows: MirrorTx[] | null = null, failed: unknown;
+    // One failed read is not an answer: ask again until the wait is over.
+    try { rows = await fetchTx(toMirrorId(txId)); } catch (e) { failed = e; }
     if (rows?.some((r) => r.result === "SUCCESS")) return true;
     if (rows && rows.length > 0) return false; // recorded failure
-    if (Date.now() >= until) return false;
-    await new Promise((r) => setTimeout(r, 1500));
+    if (Date.now() >= until) {
+      // Still unreadable at the end: "not settled" would be a guess, and that guess can call a seller retry-safe.
+      if (failed) throw failed;
+      return false;
+    }
+    await new Promise((r) => setTimeout(r, pollMs));
   }
 }
 
 export async function probeSeller(url: string, d: ProbeDeps, request: PaidRequest = {}): Promise<ProbeResult> {
-  const f = d.fetch ?? fetch, wait = d.settleWaitMs ?? 20_000, notes: string[] = [];
+  const f = d.fetch ?? fetch, wait = d.settleWaitMs ?? 20_000, poll = d.pollMs ?? 1500, notes: string[] = [];
   const key = randomUUID(); // one idempotency key for the whole test: both calls are "the same request"
   const init = requestInit(request, key);
 
@@ -79,7 +85,7 @@ export async function probeSeller(url: string, d: ProbeDeps, request: PaidReques
   const first = await d.buyer.pay(url, key, request);
   const latencyMs = Date.now() - t0;
   const body = first.res.ok ? await first.res.text() : "";
-  const firstSettled = await settled(first.txId, d.fetchTx, wait);
+  const firstSettled = await settled(first.txId, d.fetchTx, wait, poll);
   if (first.txId && !firstSettled) notes.push("first payment was signed but did not settle");
 
   // The retry. Ask again without paying, to see what the seller quotes now, then let the client pay if asked.
@@ -88,7 +94,7 @@ export async function probeSeller(url: string, d: ProbeDeps, request: PaidReques
   // If the seller already answers the repeat without asking for money, that is the retry: do not ask a third time
   // (a seller may allow only one free re-run per paid request).
   const second = requote.ok ? { res: requote, txId: undefined } : await d.buyer.pay(url, key, request);
-  const secondSettled = second.txId !== first.txId && (await settled(second.txId, d.fetchTx, wait));
+  const secondSettled = second.txId !== first.txId && (await settled(second.txId, d.fetchTx, wait, poll));
 
   return {
     v: 1, seller: url, ...(init.method !== "GET" ? { method: init.method } : {}), testedAt: (d.now?.() ?? new Date()).toISOString(), quote,

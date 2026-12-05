@@ -35,6 +35,13 @@ describe("reconcile", () => {
     const f = mirrorFetcher("http://m", (async () => new Response("", { status: 503 })) as typeof fetch);
     await expect(reconcile(TX, f, START)).rejects.toThrow("503");
   });
+  it("gives up on a mirror node that does not answer, instead of waiting on it for minutes", async () => {
+    // A fetch that never answers on its own: it only ends when the time limit cancels it.
+    const stalled = ((_u: string, init?: RequestInit) => new Promise((_ok, no) => init?.signal?.addEventListener("abort", () => no(init.signal!.reason)))) as unknown as typeof fetch;
+    const t0 = Date.now();
+    await expect(mirrorFetcher("http://m", stalled, 30)("0.0.1234-1796000000-000000042")).rejects.toThrow();
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
   it("404 from the mirror node means no record", async () => {
     const f = mirrorFetcher("http://m", (async () => new Response("", { status: 404 })) as typeof fetch);
     expect((await reconcile(TX, f, START + 1000)).action).toBe("wait");

@@ -54,9 +54,11 @@ export function requestKey(salt: string, method: string, url: string, body = "")
   return createHash("sha256").update([salt, method.toUpperCase(), url, body].join("\n")).digest("hex");
 }
 
-export function mirrorFetcher(baseUrl: string, f: typeof fetch = fetch): FetchTx {
+// Every read has a time limit. Without one, a mirror node that stops answering holds the caller for minutes, and a
+// customer's signed payment (valid for about two minutes) can run out while a test waits.
+export function mirrorFetcher(baseUrl: string, f: typeof fetch = fetch, timeoutMs = 10_000): FetchTx {
   return async (mirrorId) => {
-    const r = await f(`${baseUrl}/api/v1/transactions/${mirrorId}`);
+    const r = await f(`${baseUrl}/api/v1/transactions/${mirrorId}`, { signal: AbortSignal.timeout(timeoutMs) });
     if (r.status === 404) return null;
     if (!r.ok) throw new Error(`mirror node answered ${r.status}`); // unknown state: caller must not pay
     return ((await r.json()) as { transactions?: MirrorTx[] }).transactions ?? null;

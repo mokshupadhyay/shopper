@@ -61,6 +61,22 @@ describe("probeSeller", () => {
   });
 });
 
+describe("probeSeller when the mirror node is unreliable", () => {
+  it("asks again after one failed read, and still reports both payments", async () => {
+    const w = world(false);
+    let calls = 0;
+    const flaky = async (id: string) => { if (calls++ === 0) throw new Error("mirror node answered 503"); return w.fetchTx(id); };
+    const r = await probeSeller("http://seller/quote", { ...w, fetchTx: flaky, settleWaitMs: 500, pollMs: 1 });
+    expect(r.retrySafe).toBe("no");
+    expect(r.payments).toHaveLength(2);
+  });
+  it("fails the test when the mirror node never answers, instead of calling the seller retry-safe", async () => {
+    const w = world(false);
+    const down = async () => { throw new Error("mirror node answered 503"); };
+    await expect(probeSeller("http://seller/quote", { ...w, fetchTx: down, settleWaitMs: 20, pollMs: 1 })).rejects.toThrow("503");
+  });
+});
+
 describe("sellers that offer several networks or want a POST", () => {
   const both = [{ network: "hedera:mainnet", asset: "0.0.456858", amount: "3000", payTo: "0.0.1" }, { network: "hedera:testnet", asset: "0.0.429274", amount: "2000", payTo: "0.0.2" }];
   it("reports the offer on the buyer's own network", () => expect(parseQuote(header({ accepts: both }), "hedera:testnet")).toMatchObject({ asset: "0.0.429274", amount: "2000", payTo: "0.0.2" }));
