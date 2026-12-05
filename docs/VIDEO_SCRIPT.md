@@ -38,7 +38,7 @@ Source: https://www.youtube.com/watch?v=-otwPFy2JX4, read from its YouTube trans
 - His demo buyer had three guard rails: a limit per payment, a limit per day, and a list of allowed sellers. Shopper's buyer has a limit per payment, the ENS check on the seller and, since 5 Dec, a limit per day whose total is read from Hedera (`GET /limits` on the service shows it live).
 - The talk did not mention retries, duplicate charges or idempotency at all.
 
-## Script (about 3 minutes)
+## Script (a little over 3 minutes; the limit is 4)
 
 | Time | On screen | Say |
 |---|---|---|
@@ -46,14 +46,15 @@ Source: https://www.youtube.com/watch?v=-otwPFy2JX4, read from its YouTube trans
 | 0:20 to 0:50 | The two receipts, then click "Try it yourself" on the board | "Same request, same lost answer. A standard x402 client pays twice. With our guard it asks Hedera first: the first payment already settled, so it does not pay again." |
 | 0:50 to 1:30 | Seller cards, then the "Every test we ran" table | "We did not test our own code. We bought from other teams' agents at this hackathon, with their consent. Most charged twice on the first try. Several fixed it, some within minutes, and passed a re-test. Every payment is a link you can check on Hedera." |
 | 1:30 to 2:10 | The board's "Shopper's own name" panel (the records of `x402shopper.eth`), then `npm run ens -- buy` on a revoked name and on a valid one | "Shopper has its own ENS name, in its own ENSv2 registry. The name says what the agent does and where to reach it. Each tested seller is a subname that carries the test result and expires after a day. Before paying, a buyer reads it. This one is revoked: the buyer refuses and signs nothing. This one is current: it pays. The name is a test result, not a promise about the seller." |
-| 2:10 to 2:35 | Income tile and the history table | "Teams pay one HBAR for a test through x402. These paid tests came from outside accounts. Some were arranged with the other team, and the board labels those. The paid endpoint also passes its own test: a repeated request gets the first result back and is not charged again." (On 5 Dec the board showed 5 paid tests, 3 of them arranged; say the numbers it shows on the day.) |
-| 2:35 to 3:00 | GitHub repo, the fix page | "It is open source and testnet only, with a one-page fix any seller can copy." |
+| 2:10 to 2:45 | Income tile, then scroll to "The agent's books" | "Teams pay one HBAR for a test through x402. These paid tests came from outside accounts. Some were arranged with the other team, and the board labels those. These are the agent's books, worked out from its account on Hedera and not from our own log: what it earned, what it paid the sellers it tested, the network fees, and what is left. The paid endpoint also passes its own test: a repeated request gets the first result back and is not charged again." (On 5 Dec the board showed 5 paid tests, 3 of them arranged; earned 5 HBAR, paid to sellers 0.389 HBAR and 0.024 USDC, network fees about 2.07 HBAR, left over about 2.54 HBAR. Say the numbers it shows on the day.) |
+| 2:45 to 3:10 | GitHub repo, the fix page | "It is open source and testnet only, with a one-page fix any seller can copy." |
 
 ## Before recording
 
 - Re-run the tests on the live sellers so their names show "Active" (they expire after 24 hours).
 - Replace "most" and "several" in scene 3 with the exact counts from the board.
 - Do not say "first", "only" or "guarantee".
+- Do not call the left-over figure "profit" without saying it is testnet money. The books change with every test the agent runs (each one adds fees and a payment to the seller), so read the numbers off the board while recording. Money that moved between our own accounts and the faucet's USDC are left out, and the note under the table says how much.
 - For Rhizo: say the seller cannot store answers, so it charges again by design. Do not call it broken.
 - Close the Hedera Portal tab and any tab that shows a key before recording.
 - Record once, in one sitting, in your own voice. Upload early.
