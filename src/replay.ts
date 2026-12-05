@@ -20,8 +20,35 @@ export function checkKey(raw: string | undefined): string | null {
 }
 
 export class KeyReused extends Error {
-  constructor() { super("this Idempotency-Key was already used for a different seller url; use a new key for a new test"); }
+  constructor() { super("this Idempotency-Key (or payment id) was already used for a different seller url; use a new one for a new test"); }
 }
+
+// The x402 payment-identifier extension: the client puts an id inside the payment itself, in place of a header.
+export const PAYMENT_IDENTIFIER = "payment-identifier";
+/** What a route that honours the extension declares in its 402. The schema is the one the extension publishes. */
+export const paymentIdentifierDeclaration = {
+  info: { required: false },
+  schema: { $schema: "https://json-schema.org/draft/2020-12/schema", type: "object", properties: { required: { type: "boolean" }, id: { type: "string", minLength: 16, maxLength: 128, pattern: "^[a-zA-Z0-9_-]+$" } }, required: ["required"] },
+};
+
+/**
+ * The id a client put inside its payment (the PAYMENT-SIGNATURE header, base64 JSON), or null when it sent none.
+ * Throws on an id the extension does not allow, so the request is refused before anything is charged.
+ */
+export function paymentIdOf(payment: string | undefined): string | null {
+  if (!payment) return null;
+  let id: unknown;
+  try {
+    const ext = (JSON.parse(Buffer.from(payment, "base64").toString("utf8")) as { extensions?: Record<string, { info?: { id?: unknown } } | null> } | null)?.extensions?.[PAYMENT_IDENTIFIER];
+    id = ext?.info?.id;
+  } catch { return null; } // not a readable payment: the payment check refuses it, this is not the place
+  if (id === undefined || id === null) return null;
+  if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{16,128}$/.test(id)) throw new Error("the payment-identifier id must be 16 to 128 letters, digits, - or _");
+  return id;
+}
+
+/** What makes two requests "the same request": the Idempotency-Key header, or else the id inside the payment. */
+export const requestKeyOf = (header: string | undefined, payment: string | undefined): string | null => checkKey(header) ?? paymentIdOf(payment);
 
 export interface PaidRun<T> { url: string; body: T }
 
