@@ -131,6 +131,9 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
   <h3 style="margin:28px 0 6px">Who paid whom</h3>
   <p class="mut" style="margin-bottom:10px;font-size:15px">Every outside account that paid Shopper or was paid by it. Testing a seller means paying it, so a customer whose seller we tested shows up on both sides.</p>
   <div class="scroll"><table><thead><tr><th>Account</th><th>What it is</th><th>Paid Shopper</th><th>Shopper paid it</th></tr></thead><tbody id="parties"><tr><td colspan="4" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
+  <h3 style="margin:28px 0 6px">Every payment in the books</h3>
+  <p class="mut" style="margin:0 0 10px;font-size:14.5px">Each line is one transaction on Hedera. The link opens it on HashScan.</p>
+  <div class="scroll"><table><thead><tr><th>When (UTC)</th><th>What</th><th>Account</th><th>Amount</th><th>Transaction</th></tr></thead><tbody id="ledger"><tr><td colspan="5" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
   <p class="mut" id="booksnote" style="margin-top:10px;font-size:14px"></p>
 </section>
 
@@ -377,6 +380,12 @@ function renderBooks() {
   };
   document.getElementById("parties").innerHTML = [...b.parties].sort((x, y) => y.in.hbar - x.in.hbar || y.out.hbar - x.out.hbar || y.out.token - x.out.token)
     .map((p) => `<tr><td>${acctLink(p.account)}</td><td>${what(p.account)}</td><td class="mono">${money(p.in)}</td><td class="mono">${money(p.out)}</td></tr>`).join("") || '<tr><td colspan="4" class="mut">No outside account yet.</td></tr>';
+  // The mirror node writes a transaction id as 0.0.x-seconds-nanos; HashScan and the rest of this page use 0.0.x@seconds.nanos.
+  const scanId = (id) => String(id).replace(/^(\d+\.\d+\.\d+)-(\d+)-(\d+)$/, "$1@$2.$3");
+  document.getElementById("ledger").innerHTML = [...b.lines].sort((x, y) => Number(y.at) - Number(x.at)).map((l) => {
+    const unit = l.unit === "hbar" ? [8, "HBAR"] : [6, "USDC"];
+    return `<tr><td>${when(new Date(Number(l.at) * 1000).toISOString())}</td><td>${l.amount > 0 ? '<span class="tag ok">earned</span>' : '<span class="tag plain">paid to a seller</span>'}</td><td>${acctLink(l.account)}</td><td class="mono">${amt(l.amount, unit[0])} ${unit[1]}</td><td>${txLink(scanId(l.tx))}</td></tr>`;
+  }).join("") + `<tr><td colspan="3">Network fees, added up <span class="mut">(paid by the agent's account and by our fee payer; each account's page lists them)</span></td><td class="mono">${amt(-fees, 8)} HBAR</td><td>${acctLink(AGENT)}, ${acctLink(FEE_PAYER)}</td></tr>`;
   document.getElementById("booksnote").innerHTML = `Read from ${b.count} transactions of ${acctLink(AGENT)} at ${b.at.toISOString().slice(11, 19)} UTC. Left out: ${amt(b.ownIn.hbar, 8)} HBAR that came in from, and ${amt(b.ownOut.hbar, 8)} HBAR that went out to, the accounts we control (${Object.entries(OWN).map(([id, l]) => `${acctLink(id)} ${esc(l)}`).join(", ")}), and ${amt(b.capital.token, 6)} USDC from ${Object.entries(CAPITAL).map(([id, l]) => `${esc(l)} ${acctLink(id)}`).join(", ")}.`;
 }
 async function tick() { try { const ms = await messages(); lastMs = ms; render(ms); renderBooks(); } catch (e) { document.getElementById("src").textContent = "Could not read Hedera just now: " + e.message + ". Retrying."; } }
