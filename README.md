@@ -63,6 +63,10 @@ From a clone of this repo, with a funded testnet ECDSA account in `CUSTOMER_ACCO
 npm run request-test -- https://shopper-service-xi.vercel.app https://your-seller.example/paid-route
 ```
 
+**The paid endpoint passes its own test (since 5 Dec 2026).** Send an `Idempotency-Key` header with `GET /test` (16 to 200 characters, for example a UUID). A repeat with the same key gets the first paid result back, marked `"replayed": true` and `x-shopper-replayed: 1`, and is not asked to pay again. `npm run request-test` sends a key and prints it; add that key as a third argument to repeat a request whose answer was lost. Shopper looks for the key in the running service first, which also covers a retry that arrives while the first run is still going, and then on the HCS log, where each paid result carries a hash of its key (`idem`), so a restart does not lose it. A key used for a different seller url is refused, and if the log cannot be read the request is refused, not charged.
+
+Before this change the endpoint failed: Shopper's own test, run on 5 Dec 2026 against a local copy of the service between our own accounts, was charged twice by the old code ([1](https://hashscan.io/testnet/transaction/0.0.11727236@1796435614.330782146), [2](https://hashscan.io/testnet/transaction/0.0.11727236@1796435630.102866433)) and once by the new code ([1](https://hashscan.io/testnet/transaction/0.0.11727236@1796437162.514569634)).
+
 Two fixture sellers run on the same host for trying it out: `/fixture/charges-again/quote` and `/fixture/retry-safe/quote` (0.01 HBAR). The retry-safe fixture keeps its served keys in memory, so it can forget them when the host restarts.
 
 ### Try it without a wallet
@@ -107,6 +111,7 @@ npm run demo             # terminal 2
 - The hosted `/test` only tests GET sellers. POST sellers are tested from the command line.
 - Shopper pays a seller at most 0.25 HBAR (or 0.05 testnet USDC) per call. A dearer seller is refused with a 400 before the customer is asked to pay.
 - Shopper pays out at most 10 HBAR (and 1 testnet USDC) in any 24 hours. The total is read from Hedera's mirror node, not from a local file, so it holds across restarts and cannot be reset by deleting state; money moved between Shopper's own accounts is not counted. Before a payment is signed the buyer checks the total and refuses if it would go over, and it also refuses if the total cannot be read. A hosted test that would not fit (the price twice, because a test can pay twice) is refused with a 503 before the customer is asked to pay. `GET /limits` shows the limits and the last 24 hours, live. Each running copy of the service checks for itself, so several tests at the same moment can go over by a few payments of at most 0.25 HBAR each.
+- The replay of a paid test is not a full lock. A test sent without an `Idempotency-Key` is always a new, paid test. Results older than 24 hours are not replayed. A repeat that reaches a different instance of the service while the first run is still going there, or in the first seconds before the log shows its result, can still be asked to pay.
 - The customer's fee settles after the test has run. If that settlement fails, Shopper has already paid the seller (at most 0.5 HBAR) and absorbs it.
 
 ## AI use
