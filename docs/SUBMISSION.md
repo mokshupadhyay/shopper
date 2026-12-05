@@ -102,7 +102,7 @@ What happened during the hackathon (Hedera testnet, 5 Dec 2026):
 - We tested 9 seller endpoints from 8 other teams, each with the team's consent. (Re-check the 8 against the board and the Discord notes before pasting: the board shows the 9 endpoints, not the team count.)
 - 4 charged twice on the first test. 3 of those shipped a fix and passed a re-test. The fourth sells LLM answers it cannot store, so it charges again by design.
 - Three outside agents paid Shopper 1 HBAR per test over x402: 5 paid tests, 5 HBAR. Three of the five were arranged with the buyer's team, and the board labels those.
-- The board shows the agent's books, worked out from its account on Hedera's mirror node, with every payment linked to HashScan: 5 HBAR earned, 0.489 HBAR and 0.049 USDC paid to the sellers it tested, about 2.22 HBAR in network fees, about 2.29 HBAR left. All of it is testnet money.
+- The board shows the agent's books, worked out from its account on Hedera's mirror node, with every payment linked to HashScan: 5 HBAR earned, 0.489 HBAR and 0.054 USDC paid to the sellers it tested, about 2.27 HBAR in network fees, about 2.24 HBAR left (read from the board on 6 Dec 2026). All of it is testnet money. The fees and the left-over figure move with every test, including the free demo runs, so re-read them on the board just before pasting.
 
 Shopper also has a buyer-side guard. Before paying for the same request again it asks Hedera whether the earlier payment settled. A Hedera transaction id can only settle inside its validity window, so the answer is always one of: paid, wait, or safe to pay again.
 
@@ -138,7 +138,7 @@ Bloxchain Protocol (Ethereum Sepolia, `@bloxchain/sdk` 2.0.2, `@bloxchain/contra
 - Four refusals and one allowed payment are on-chain and linked in the README. Refusal reasons are read by replaying each call one block earlier and decoding the error with the exact signatures from the Bloxchain ABIs.
 - `FEEDBACK.md` lists what we hit (gas envelopes too low on Sepolia, a role batch that failed inside, ESM-only exports, doc imports that do not resolve).
 
-Tests: 257 unit tests (vitest), seven Solidity tests and a type check. Changes went in as pull requests with small commits.
+Tests: 279 unit tests (vitest), seven Solidity tests and a type check. Changes went in as pull requests with small commits.
 
 One thing worth noting: a seller that charges every fresh payment is not breaking the x402 spec. The idempotency extension is optional. The board says so, and it shows whether a seller's 402 declares the extension.
 
@@ -239,6 +239,7 @@ The prize asks every team to send the Bloxchain Builder Feedback Form. Moksh sen
 4. Vivek: staked and confirmed on the team page?
 5. Seller names expire after 24 hours. Decide whether to re-run the tests once a day while judging is open.
 7. ENS names expire 24 hours after publishing, so by the time judges look (from Mon 7 Dec) most show "Expired". Options: (a) re-publish the latest result of every seller on Sunday with a 24-hour expiry, (b) re-publish with a longer expiry, for example 72 hours, and say so openly, (c) re-test the sellers (each third-party test needs Moksh's yes). `npm run ens -- publish 0.0.11727237 <seq> <hours>` does (a) and (b) without testing anyone.
+   **Decided 5 Dec 2026 (Moksh): option (b), 72 hours, and say so openly.** Not done yet. Sunday 6 Dec, before recording: run `npm run ens -- publish 0.0.11727237 <seq> 72` for each seller's latest result, then add one sentence to this file and to the README that judging used a 72-hour expiry instead of the default 24 hours, with the date and time it was published.
 6. The Bloxchain clearances on the gated token last 24 hours (the fixture clearance ends Sun 6 Dec 22:00 IST). The saved results and the transactions do not change, so the board section stays. Run `npm run blox -- clear 0.0.11727237 <seq>` again only if you want to show a live payment in the video.
 
 ## Before pasting
