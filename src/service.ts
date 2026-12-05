@@ -16,6 +16,7 @@ import { localFacilitator } from "./facilitator.js";
 import { mirrorFetcher } from "./guard.js";
 import { logToTopic } from "./hcs.js";
 import { parseQuote, probeSeller, type Quote } from "./probe.js";
+import { KeyReused, checkKey, findLogged, keyHash, replayStore } from "./replay.js";
 import { hederaGate } from "./spend.js";
 
 const RESULT_TTL_MS = 24 * 60 * 60 * 1000; // how long a result stands, on ENS and on the badge
@@ -75,7 +76,8 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   const app = express();
   app.get("/", (_req, res) => res.json({
     name: "Shopper", what: "Pays an x402 seller as a real customer, repeats the request, and records on Hedera whether the retry was charged twice.",
-    test: { method: "GET", path: "/test?url=<your x402 seller url>", priceTinybars: env.testFeeTinybars, asset: "HBAR", network: env.network, payTo: agent.id },
+    test: { method: "GET", path: "/test?url=<your x402 seller url>", priceTinybars: env.testFeeTinybars, asset: "HBAR", network: env.network, payTo: agent.id,
+      retry: "Send an Idempotency-Key header (16 to 200 characters, for example a UUID). A repeat with the same key gets the first paid result back and is not charged again." },
     fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], demo: "GET /demo?seller=charges-again|retry-safe (free: runs the test on our own fixture seller)", limits: "GET /limits (free: what the agent may spend and has spent in the last 24 hours)", agent: "GET /agent (free: Shopper's own ENS records, read from Sepolia)", hcsTopic: env.topicId ?? null,
   }));
   // A badge for a seller's README, drawn from the latest logged test of that seller. Free.
@@ -155,6 +157,27 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
     } catch (e) { res.status(503).json({ error: "could not read the agent's spending from Hedera", detail: (e as Error).message.slice(0, 200) }); }
   });
 
+  // Shopper's own paid endpoint passes its own retry test. A request that repeats an Idempotency-Key is answered here
+  // with the first paid result, before any payment is asked for (see replay.ts).
+  const replay = replayStore<object>(async (hash) => (env.topicId ? findLogged(mirror, env.topicId, hash, Date.now() - RESULT_TTL_MS) : null));
+  app.get("/test", async (req, res, next) => {
+    let key: string | null, target: URL;
+    try {
+      key = checkKey(req.header("idempotency-key"));
+      if (!key) return void next();
+      target = checkSellerUrl(req.query.url, o.allowLocalSellers);
+    } catch (e) { return void res.status(400).json({ error: (e as Error).message }); }
+    try {
+      const first = await replay.find(key, target.toString());
+      if (!first) return void next();
+      res.set("x-shopper-replayed", "1").json({ ...first, replayed: true });
+    } catch (e) {
+      if (e instanceof KeyReused) return void res.status(422).json({ error: e.message });
+      // Not knowing whether this key was already paid for is a reason to refuse, not to charge.
+      res.status(503).json({ error: `Shopper could not check whether this request was already paid for, and you have not been charged. ${(e as Error).message.slice(0, 200)}` });
+    }
+  });
+
   app.get("/test", async (req, res, next) => {
     try {
       const target = checkSellerUrl(req.query.url, o.allowLocalSellers);
@@ -185,6 +208,11 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   app.get("/test", async (req, res) => {
     let target: URL;
     try { target = checkSellerUrl(req.query.url, o.allowLocalSellers); } catch (e) { return void res.status(400).json({ error: (e as Error).message }); }
+    // The key was checked by the handler above. Two paid requests with one key can still arrive together: only the
+    // first runs. The other gets an error status, and the payment middleware does not settle a payment after one.
+    const key = req.header("idempotency-key") || null, done = key ? replay.begin(key, target.toString()) : undefined;
+    if (done === null) return void res.status(409).json({ error: "a paid request with this Idempotency-Key is already running or has finished. You have not been charged again. Repeat the request without a payment to get its result." });
+    let body: object | null = null;
     try {
       const result = await probeSeller(target.toString(), { buyer, fetchTx, network: env.network });
       const self = `${req.protocol}://${req.get("host")}`;
@@ -192,7 +220,7 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
       // A test bought from one of our own accounts is a self-test: it is marked so it is never read as income.
       const requestedBy = payerOf(req);
       const own = (process.env.OWN_ACCOUNT_IDS ?? process.env.BUYER_ACCOUNT_ID ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-      const record = { kind: "seller_test", fixture, requestedBy, ownRequest: requestedBy !== null && own.includes(requestedBy), feeTinybars: env.testFeeTinybars, ...result };
+      const record = { kind: "seller_test", fixture, requestedBy, ownRequest: requestedBy !== null && own.includes(requestedBy), feeTinybars: env.testFeeTinybars, ...(key ? { idem: keyHash(key) } : {}), ...result };
       const logged = env.topicId ? await logToTopic(env.topicId, record) : null;
       // The result also becomes an expiring ENSv2 name. A failure here must not lose a test the customer paid for.
       let ens: { name: string; expiresAt: string } | { error: string } | null = null;
@@ -210,11 +238,12 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
           ens = await Promise.race([publish, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error("the ENS name update did not finish in time; the test result is logged")), ENS_PUBLISH_LIMIT_MS); })]);
         } catch (e) { ens = { error: (e as Error).message.slice(0, 200) }; } finally { clearTimeout(timer); }
       }
-      res.json({ ...record, hcs: logged && { topicId: env.topicId, sequence: logged.sequence }, ens });
+      body = { ...record, hcs: logged && { topicId: env.topicId, sequence: logged.sequence }, ens };
+      res.json(body);
     } catch (e) {
-      // A failed test still costs the caller the fee, so say exactly what went wrong.
-      res.status(502).json({ error: "the test could not be completed", detail: (e as Error).message.slice(0, 300) });
-    }
+      // The payment middleware does not settle a payment after an error status, so a failed test is not charged.
+      res.status(502).json({ error: "the test could not be completed, and you have not been charged", detail: (e as Error).message.slice(0, 300) });
+    } finally { done?.(body); } // a failed run frees the key
   });
   return app;
 }
