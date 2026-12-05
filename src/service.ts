@@ -16,7 +16,7 @@ import { localFacilitator } from "./facilitator.js";
 import { mirrorFetcher } from "./guard.js";
 import { logToTopic } from "./hcs.js";
 import { parseQuote, probeSeller, type Quote } from "./probe.js";
-import { KeyReused, checkKey, findLogged, keyHash, replayStore } from "./replay.js";
+import { KeyReused, PAYMENT_IDENTIFIER, findLogged, keyHash, paymentIdOf, paymentIdentifierDeclaration, replayStore, requestKeyOf } from "./replay.js";
 import { hederaGate } from "./spend.js";
 
 const RESULT_TTL_MS = 24 * 60 * 60 * 1000; // how long a result stands, on ENS and on the badge
@@ -79,7 +79,7 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   app.get("/", (_req, res) => res.json({
     name: "Shopper", what: "Pays an x402 seller as a real customer, repeats the request, and records on Hedera whether the retry was charged twice.",
     test: { method: "GET", path: "/test?url=<your x402 seller url>", priceTinybars: env.testFeeTinybars, asset: "HBAR", network: env.network, payTo: agent.id,
-      retry: "Send an Idempotency-Key header (16 to 200 characters, for example a UUID). A repeat with the same key gets the first paid result back and is not charged again." },
+      retry: "Send an Idempotency-Key header (16 to 200 characters, for example a UUID), or an id inside the payment as the x402 payment-identifier extension describes. A repeat with the same key or id gets the first paid result back and is not charged again." },
     fixtures: ["/fixture/charges-again/quote", "/fixture/retry-safe/quote"], demo: "GET /demo?seller=charges-again|retry-safe (free: runs the test on our own fixture seller)", limits: "GET /limits (free: what the agent may spend and has spent in the last 24 hours)", agent: "GET /agent (free: Shopper's own ENS records, read from Sepolia)", hcsTopic: env.topicId ?? null,
   }));
   // A badge for a seller's README, drawn from the latest logged test of that seller. Free.
@@ -143,8 +143,10 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
 
   // retry-safe fixture: a repeated Idempotency-Key is served from the first paid result, before any payment is asked for.
   const served = new Map<string, unknown>();
+  // The fixture takes any header key, or the id inside the payment. An id it cannot use is treated as no key.
+  const fixtureKey = (req: Request) => { try { return req.header("idempotency-key") || paymentIdOf(req.header("payment-signature")); } catch { return null; } };
   app.get("/fixture/retry-safe/quote", (req, res, next) => {
-    const key = req.header("idempotency-key");
+    const key = fixtureKey(req);
     if (key && served.has(key)) return void res.set("x-fixture-replayed", "1").json(served.get(key));
     next();
   });
@@ -165,7 +167,7 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
   app.get("/test", async (req, res, next) => {
     let key: string | null, target: URL;
     try {
-      key = checkKey(req.header("idempotency-key"));
+      key = requestKeyOf(req.header("idempotency-key"), req.header("payment-signature"));
       if (!key) return void next();
       target = checkSellerUrl(req.query.url, o.allowLocalSellers);
     } catch (e) { return void res.status(400).json({ error: (e as Error).message }); }
@@ -193,27 +195,29 @@ export function createService(o: { allowLocalSellers?: boolean } = {}): Express 
     } catch (e) { res.status(400).json({ error: (e as Error).message }); }
   });
 
+  // Declared only on the two routes that honour it: there, a repeat with the same key or the same payment id is not charged again.
+  const retrySafe = { extensions: { [PAYMENT_IDENTIFIER]: paymentIdentifierDeclaration } };
   app.use(paymentMiddleware({
-    "GET /test": hbar(env.testFeeTinybars, agent.id, "One Shopper seller test: paid purchase plus retry test, result logged to HCS"),
+    "GET /test": { ...hbar(env.testFeeTinybars, agent.id, "One Shopper seller test: paid purchase plus retry test, result logged to HCS"), ...retrySafe },
     "GET /fixture/charges-again/quote": hbar(env.priceTinybars, fixturePayTo, "Fixture seller: charges every payment"),
-    "GET /fixture/retry-safe/quote": hbar(env.priceTinybars, fixturePayTo, "Fixture seller: honours the idempotency key"),
+    "GET /fixture/retry-safe/quote": { ...hbar(env.priceTinybars, fixturePayTo, "Fixture seller: honours the idempotency key"), ...retrySafe },
   }, server));
 
   const quote = (req: Request) => ({ symbol: String(req.query.symbol ?? "HBAR"), price: 0.1234, servedAt: new Date().toISOString(), fixture: true });
   app.get("/fixture/charges-again/quote", (req, res) => res.json(quote(req)));
   app.get("/fixture/retry-safe/quote", (req, res) => {
-    const body = quote(req), key = req.header("idempotency-key");
+    const body = quote(req), key = fixtureKey(req);
     if (key) served.set(key, body);
     res.json(body);
   });
 
   app.get("/test", async (req, res) => {
-    let target: URL;
-    try { target = checkSellerUrl(req.query.url, o.allowLocalSellers); } catch (e) { return void res.status(400).json({ error: (e as Error).message }); }
+    let target: URL, key: string | null;
+    try { target = checkSellerUrl(req.query.url, o.allowLocalSellers); key = requestKeyOf(req.header("idempotency-key"), req.header("payment-signature")); } catch (e) { return void res.status(400).json({ error: (e as Error).message }); }
     // The key was checked by the handler above. Two paid requests with one key can still arrive together: only the
     // first runs. The other gets an error status, and the payment middleware does not settle a payment after one.
-    const key = req.header("idempotency-key") || null, done = key ? replay.begin(key, target.toString()) : undefined;
-    if (done === null) return void res.status(409).json({ error: "a paid request with this Idempotency-Key is already running or has finished. You have not been charged again. Repeat the request without a payment to get its result." });
+    const done = key ? replay.begin(key, target.toString()) : undefined;
+    if (done === null) return void res.status(409).json({ error: "a paid request with this Idempotency-Key (or payment id) is already running or has finished. You have not been charged again. Repeat the request to get its result." });
     let body: object | null = null;
     try {
       const result = await probeSeller(target.toString(), { buyer: newBuyer(), fetchTx, network: env.network });

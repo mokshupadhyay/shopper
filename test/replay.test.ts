@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KeyReused, checkKey, findLogged, keyHash, replayStore, type PaidRun } from "../src/replay.js";
+import { KeyReused, PAYMENT_IDENTIFIER, checkKey, findLogged, keyHash, paymentIdOf, paymentIdentifierDeclaration, replayStore, requestKeyOf, type PaidRun } from "../src/replay.js";
 
 const KEY = "3f1c9a52-7d7e-4a37-9d0b-2a51c0a1e001", OTHER = "9b2e4c11-0a6f-4f0e-8a44-6f1d2b7c9002";
 const URL_A = "https://seller.example.com/quote", URL_B = "https://other.example.com/quote";
@@ -110,5 +110,38 @@ describe("findLogged: the paid result on the HCS topic", () => {
   it("fails when there is more than it will search", async () => {
     const f = (async () => new Response(JSON.stringify({ messages: [], links: { next: "/more" } }))) as unknown as typeof fetch;
     await expect(findLogged("https://m", "0.0.5", keyHash(KEY), 0, f)).rejects.toThrow("too many");
+  });
+});
+
+describe("the id inside a payment (x402 payment-identifier extension)", () => {
+  const ID = "pay_7d5d747be160e280504c099d984bcfe0";
+  const payment = (extensions?: unknown) => Buffer.from(JSON.stringify({ x402Version: 2, payload: { transaction: "AAAA" }, ...(extensions !== undefined ? { extensions } : {}) })).toString("base64");
+  const withId = (id: unknown) => payment({ [PAYMENT_IDENTIFIER]: { ...paymentIdentifierDeclaration, info: { required: false, id } } });
+
+  it("reads the id a client added to what we declared", () => expect(paymentIdOf(withId(ID))).toBe(ID));
+  it("no payment, no extension or no id means no key", () => {
+    expect(paymentIdOf(undefined)).toBeNull();
+    expect(paymentIdOf(payment())).toBeNull();
+    expect(paymentIdOf(payment({ bazaar: {} }))).toBeNull();
+    expect(paymentIdOf(payment({ [PAYMENT_IDENTIFIER]: paymentIdentifierDeclaration }))).toBeNull();
+    expect(paymentIdOf(payment({ [PAYMENT_IDENTIFIER]: null }))).toBeNull();
+  });
+  it("a payment that cannot be read is left to the payment check", () => { expect(paymentIdOf("%%%not base64 json")).toBeNull(); expect(paymentIdOf(Buffer.from("null").toString("base64"))).toBeNull(); });
+  it.each(["short", "has a space in the id 1", "x".repeat(129), "semi;colon-in-the-id-01", 1234567890123456, { a: 1 }])("refuses the id %j before anything is charged", (id) => expect(() => paymentIdOf(withId(id))).toThrow("16 to 128"));
+  it("what we declare is the extension's own shape: optional, with its schema", () => {
+    expect(paymentIdentifierDeclaration.info).toEqual({ required: false });
+    expect(paymentIdentifierDeclaration.schema.properties.id).toEqual({ type: "string", minLength: 16, maxLength: 128, pattern: "^[a-zA-Z0-9_-]+$" });
+  });
+
+  it("the header is the key when both are sent", () => expect(requestKeyOf(KEY, withId(ID))).toBe(KEY));
+  it("the payment id is the key when there is no header", () => expect(requestKeyOf(undefined, withId(ID))).toBe(ID));
+  it("neither means no key", () => expect(requestKeyOf(undefined, payment())).toBeNull());
+  it("a bad header is refused even when the payment id is good", () => expect(() => requestKeyOf("short", withId(ID))).toThrow());
+  it("a retry that carries the same id in a fresh payment finds the first paid result", async () => {
+    const s = replayStore<{ n: number }>(async () => null), first = withId(ID), fresh = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(first, "base64").toString("utf8")), payload: { transaction: "BBBB" } })).toString("base64");
+    const k1 = requestKeyOf(undefined, first)!, k2 = requestKeyOf(undefined, fresh)!;
+    s.begin(k1, URL_A)!({ n: 1 });
+    expect(await s.find(k2, URL_A)).toEqual({ n: 1 });
+    await expect(s.find(k2, URL_B)).rejects.toBeInstanceOf(KeyReused); // one id, one seller url
   });
 });
