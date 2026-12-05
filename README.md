@@ -17,6 +17,8 @@ So an earlier payment is in one of three states:
 
 A mirror node error is never read as "not paid".
 
+The buyer writes the transaction id to its ledger when the payment is signed, before it is sent. An answer that never arrives (a timeout, a dropped connection, a crash) therefore still leaves the id for the next attempt to check. Until 5 Dec 2026 the id was written only after the answer came back, so the guard covered a lost answer but not a failed request; `test/buyer.test.ts` now covers both.
+
 ## First proof on Hedera testnet (4 Dec 2026)
 Run with `npm run demo` against our own fixture seller. The buyer, the seller and the facilitator are all our test accounts, so this is spend, not revenue. The "lost answer" is simulated on the buyer side by throwing the first response away.
 
