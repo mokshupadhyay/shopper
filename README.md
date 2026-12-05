@@ -172,7 +172,7 @@ Testnet only. Every amount here is test HBAR or test USDC, so none of it is real
 - **Limits.** At most 10 HBAR and 1 USDC paid out in any 24 hours. The total is read from the mirror node (`GET /limits`).
 - **Unpaid work is in the same books.** Tests we ran ourselves from the command line (with the seller's consent) and the free demo cost the agent money and earn nothing. That is why the left-over figure is not simply "1 HBAR per paid test minus that test's cost".
 - **Not in the Hedera books.** The gas for the ENS names is paid in Sepolia test ETH, on another chain.
-- **The ledger.** The board's "The agent's books" section works the totals out from the account's transactions on the mirror node, and lists every payment from or to an outside account with a link to HashScan. On 5 Dec 2026 at 14:25 UTC it showed: 5 HBAR earned (5 paid tests from 3 outside accounts, 3 of the tests arranged with the buyer's team), 0.489 HBAR and 0.034 USDC paid to the sellers it tested, about 2.18 HBAR in network fees, about 2.33 HBAR left.
+- **The ledger.** The board's "The agent's books" section works the totals out from the account's transactions on the mirror node, and lists every payment from or to an outside account with a link to HashScan. On 5 Dec 2026 at 17:10 UTC it showed: 5 HBAR earned (5 paid tests from 3 outside accounts, 3 of the tests arranged with the buyer's team), 0.489 HBAR and 0.049 USDC paid to the sellers it tested, about 2.22 HBAR in network fees, about 2.29 HBAR left.
 - **What this does not show.** Nobody has paid on mainnet, and three of the five paid tests were arranged. It shows that the flow works end to end and that teams used it during the event. It is not proof of demand.
 
 ## Setup and run

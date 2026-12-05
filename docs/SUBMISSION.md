@@ -1,6 +1,6 @@
 # Submission text (draft)
 
-Draft written Sat 5 Dec 2026 for the ETHGlobal Agentic Markets project page. Numbers are from the live board on 5 Dec 2026 at 14:25 UTC. Re-check every number on the board before pasting. Moksh fills in and submits the form himself.
+Draft written Sat 5 Dec 2026 for the ETHGlobal Agentic Markets project page. Numbers are from the live board on 5 Dec 2026 at 17:10 UTC. Re-check every number on the board before pasting. Moksh fills in and submits the form himself.
 
 ## Submission checklist (from the organisers)
 
@@ -11,7 +11,7 @@ The form
 - [ ] Submit by **Sun 6 Dec 2026, 12:00 pm ET (22:30 IST)**. Our own target is 17:00 IST.
 - [ ] Editing is allowed until the deadline and re-submitting is unlimited. **Press Submit after every edit**, or the edit is not saved.
 - [ ] Needed: title, short description, description, repo link, demo link and the video. The video is mandatory.
-- [ ] Last step: up to 3 partner prizes. For each one the form asks how we used their technology, for feedback, and for comments. The text is under "Partner prize answers" below.
+- [ ] Last step: up to 3 partner prizes (we apply for Hedera, ENS and Particle CS). For each one the form asks how we used their technology, for feedback, and for comments. The text is under "Partner prize answers" below.
 - [ ] Pick the judging option: "Finalist and Partner Prizes" or "Partner Prizes Only". See "Open decisions".
 - [ ] Track: from scratch. If the page shows a track mismatch, go through the submission steps again to fix it.
 - [ ] Team: only staked and confirmed hackers can be on the team. Check that Vivek shows as confirmed.
@@ -33,6 +33,8 @@ The repo
 - [x] All work was done after the event opened (3 Dec 2026). The first commit is from 4 Dec.
 - [x] Small commits and pull requests. The first commit is large only because of `package-lock.json`.
 - [x] Libraries are named in the README and `package.json`.
+- [x] Particle CS: `FEEDBACK.md` is at the root of the repo.
+- [ ] Particle CS: **Moksh sends the Bloxchain Builder Feedback Form** (repo URL plus the link to `FEEDBACK.md`), and the submission text says it was sent. See "Particle CS: feedback form" below.
 - [ ] AI use is documented with the files and parts it touched. See "AI use" below: Moksh confirms the wording.
 - [ ] The rules say a project built from written specs must include the specs, prompts and planning notes in the repo. The specs given to free-pi are not in the repo. See "Open decisions".
 
@@ -68,6 +70,17 @@ ENS, "Best Integration of AI Agents with ENSv2"
 | A link to a working live demo (a video alone does not qualify) | https://shopper-board-pink.vercel.app |
 | Bonus: mainnet | No. |
 
+Particle CS, "Best Governed Agentic App with Bloxchain Protocol"
+
+| Requirement | Where we stand (5 Dec 2026) |
+|---|---|
+| Latest public `@bloxchain/contracts` and `@bloxchain/sdk`, official deployment addresses | Yes: `@bloxchain/sdk` 2.0.2 and `@bloxchain/contracts` 2.0.0, official addresses resolved with `resolveOfficialNetwork` and `assertNetworkIsOfficial`. |
+| At least one governed Account on a supported network | Yes: Ethereum Sepolia, `0xaf1F2995Dd0A9277298A1Bf8E1fFc706D6Ad0eAC`, created with `cloneBlox`. |
+| Repo shows setup, architecture and explorer links | Yes: README section "The same rule on-chain", with the setup and every transaction linked on Etherscan. |
+| The video shows an allowed and a rejected action | To do on Sunday. Show the board section "The same rule, enforced on-chain" and open one allowed and one refused transaction. |
+| `FEEDBACK.md` at the root of the repo | Yes. |
+| Feedback form sent | **Moksh to send.** See below. |
+
 ## Links
 
 - Demo: https://shopper-board-pink.vercel.app
@@ -86,12 +99,14 @@ Shopper is an agent that finds out which sellers do this. It pays a seller its n
 
 What happened during the hackathon (Hedera testnet, 5 Dec 2026):
 
-- We tested 7 seller endpoints from 6 other teams, each with the team's consent.
+- We tested 9 seller endpoints from 8 other teams, each with the team's consent. (Re-check the 8 against the board and the Discord notes before pasting: the board shows the 9 endpoints, not the team count.)
 - 4 charged twice on the first test. 3 of those shipped a fix and passed a re-test. The fourth sells LLM answers it cannot store, so it charges again by design.
 - Three outside agents paid Shopper 1 HBAR per test over x402: 5 paid tests, 5 HBAR. Three of the five were arranged with the buyer's team, and the board labels those.
-- The board shows the agent's books, worked out from its account on Hedera's mirror node, with every payment linked to HashScan: 5 HBAR earned, 0.489 HBAR and 0.034 USDC paid to the sellers it tested, about 2.18 HBAR in network fees, about 2.33 HBAR left. All of it is testnet money.
+- The board shows the agent's books, worked out from its account on Hedera's mirror node, with every payment linked to HashScan: 5 HBAR earned, 0.489 HBAR and 0.049 USDC paid to the sellers it tested, about 2.22 HBAR in network fees, about 2.29 HBAR left. All of it is testnet money.
 
 Shopper also has a buyer-side guard. Before paying for the same request again it asks Hedera whether the earlier payment settled. A Hedera transaction id can only settle inside its validity window, so the answer is always one of: paid, wait, or safe to pay again.
+
+The same buyer rule also runs on-chain. In a governed Account from Bloxchain Protocol on Ethereum Sepolia, a buyer key can ask to pay a seller, and a gated token pays only sellers Shopper has cleared after a passed test. In our run a payment to a seller that passed went through, and three attempts were refused on-chain: a seller that charged twice, a token the Account does not allow, and the buyer key trying to change the rules. Bloxchain cannot run on Hedera today, so this part pays stand-in Sepolia addresses for our two fixture sellers with a test token that has no value.
 
 Anyone can try it without a wallet: the "Try it yourself" button on the board runs the test on our own two test sellers. Sellers get a one-page fix they can copy (docs/FIX_DOUBLE_CHARGE.md).
 
@@ -116,7 +131,14 @@ ENS (ENSv2 on Sepolia):
 - The agent describes itself with the ENSIP-26 agent records (`agent-context`, `agent-endpoint[web]`, `agent-endpoint[x402]`).
 - A buyer reads the registry state first, then the records, and refuses a seller whose name is missing, expired, revoked or not retry-safe. We found that after expiry the resolver still returned the old record, which is why the registry state is read first.
 
-Tests: 241 unit tests (vitest) and a type check. Changes went in as pull requests with small commits.
+Bloxchain Protocol (Ethereum Sepolia, `@bloxchain/sdk` 2.0.2, `@bloxchain/contracts` 2.0.0):
+
+- One governed Account (`cloneBlox`) holds a test token. A `BUYER_AGENT` role may sign a governed transfer and nothing else, the broadcaster key sends it, and only the owner key can change the rules.
+- The Account's whitelist allows one token. Bloxchain's whitelist is per (token, function) and cannot limit who is paid, so our own token (`contracts/ShopperGateUSD.sol`) pays only addresses Shopper has cleared, with an expiry. Shopper clears a seller with the same `decide()` the buyer uses on Hedera.
+- Four refusals and one allowed payment are on-chain and linked in the README. Refusal reasons are read by replaying each call one block earlier and decoding the error with the exact signatures from the Bloxchain ABIs.
+- `FEEDBACK.md` lists what we hit (gas envelopes too low on Sepolia, a role batch that failed inside, ESM-only exports, doc imports that do not resolve).
+
+Tests: 257 unit tests (vitest), seven Solidity tests and a type check. Changes went in as pull requests with small commits.
 
 One thing worth noting: a seller that charges every fresh payment is not breaking the x402 spec. The idempotency extension is optional. The board says so, and it shows whether a seller's 402 declares the extension.
 
@@ -161,11 +183,26 @@ Paste one block per prize on the last step of the form. Check each sentence is s
 - Registering a name right after unregistering it was refused in the dry run (error `0xdef545a4`) until the RPC caught up. We now repeat the dry run up to 5 times, 3 seconds apart.
 - ENSIP-26 lists `mcp`, `a2a` and `web` as endpoint protocols. An agent reached by a paid HTTP call has no listed value; we used `agent-endpoint[x402]`.
 
+### Particle CS: how we used Bloxchain Protocol
+
+- We put Shopper's buyer rule on-chain on Ethereum Sepolia with `@bloxchain/sdk` 2.0.2 and `@bloxchain/contracts` 2.0.0 and the official addresses. One governed Account (`cloneBlox`, `0xaf1F2995Dd0A9277298A1Bf8E1fFc706D6Ad0eAC`) holds a test token. A `BUYER_AGENT` role can sign a governed transfer and nothing else. The broadcaster key sends it. Only the owner key can change the rules.
+- One allowed payment and three refused actions are on-chain: a payment to a seller that passed the retry test went through; a payment to a seller that charged twice, a payment in a token the Account does not allow (`TargetNotWhitelisted`), and the buyer key trying to change the rules (`SignerNotAuthorized`) were refused. All transactions are linked in the README and on the board.
+- Bloxchain's whitelist is per (token, function) and cannot limit who is paid, so our own gated token holds the "who" rule and the Account holds "which token, which key, who edits the rules".
+- Limit: Bloxchain cannot run on Hedera today, so this part pays stand-in Sepolia addresses for our two fixture sellers with a no-value test token.
+
+### Particle CS: feedback
+
+See `FEEDBACK.md` at the root of the repo (10 numbered items with what happened, what we did and a suggestion), and the Bloxchain Builder Feedback Form, which Moksh sends with the repo URL and the link to `FEEDBACK.md`.
+
 ## Prizes to apply for
 
 - Hedera: Most Profitable Agent
 - ENS: Best Integration of AI Agents with ENSv2
-- The form allows a third. Leave it empty unless a third sponsor's technology is really used in the project.
+- Particle CS: Best Governed Agentic App with Bloxchain Protocol
+
+## Particle CS: feedback form
+
+The prize asks every team to send the Bloxchain Builder Feedback Form. Moksh sends it himself. Give it the repo URL (https://github.com/mokshupadhyay/shopper) and the link to the feedback file (https://github.com/mokshupadhyay/shopper/blob/main/FEEDBACK.md). Then tick the box above and keep the sentence "Feedback form sent" in the Particle CS answer only if it is true.
 
 ## Open decisions (Moksh)
 
@@ -174,6 +211,7 @@ Paste one block per prize on the last step of the form. Check each sentence is s
 3. The specs and prompts given to free-pi were not saved as files. Either add them to the repo (for example `docs/specs/`) or say in the AI section that they were given as chat prompts.
 4. Vivek: staked and confirmed on the team page?
 5. Seller names expire after 24 hours. Decide whether to re-run the tests once a day while judging is open.
+6. The Bloxchain clearances on the gated token last 24 hours (the fixture clearance ends Sun 6 Dec 22:00 IST). The saved results and the transactions do not change, so the board section stays. Run `npm run blox -- clear 0.0.11727237 <seq>` again only if you want to show a live payment in the video.
 
 ## Before pasting
 
