@@ -64,6 +64,7 @@ p{margin:0}a{color:var(--link)}
 .facts div{min-width:0}.facts dt{font-size:12.5px;color:var(--mut);margin-bottom:2px}.facts dd{margin:0;font-size:15px;overflow-wrap:anywhere}
 .scroll{overflow-x:auto;background:var(--paper);border:1px solid var(--line);border-radius:14px}
 table{border-collapse:collapse;width:100%;min-width:720px;font-size:14.5px}
+td.wrap{overflow-wrap:anywhere;min-width:210px}
 th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:12.5px;color:var(--mut);font-weight:600}tr:last-child td{border-bottom:0}
 details summary{cursor:pointer;color:var(--mut);font-size:15px;margin-bottom:10px}
@@ -124,6 +125,16 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 </section>
 
 <section class="sec">
+  <h2>The agent's books</h2>
+  <p>What Shopper's own account earned and spent. These numbers are worked out from the account's transactions on Hedera's mirror node, not from our own log, so anyone can redo the sum.</p>
+  <div class="scroll"><table><thead><tr><th>Since 3 Dec 2026</th><th>HBAR</th><th>USDC</th></tr></thead><tbody id="books"><tr><td colspan="3" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
+  <h3 style="margin:28px 0 6px">Who paid whom</h3>
+  <p class="mut" style="margin-bottom:10px;font-size:15px">Every outside account that paid Shopper or was paid by it. Testing a seller means paying it, so a customer whose seller we tested shows up on both sides.</p>
+  <div class="scroll"><table><thead><tr><th>Account</th><th>What it is</th><th>Paid Shopper</th><th>Shopper paid it</th></tr></thead><tbody id="parties"><tr><td colspan="4" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
+  <p class="mut" id="booksnote" style="margin-top:10px;font-size:14px"></p>
+</section>
+
+<section class="sec">
   <h2>What a buyer reads before paying</h2>
   <p>Every result is also an ENSv2 name on Sepolia, under <span class="mono">x402shopper.eth</span>. The name expires by itself, and a failed re-test revokes it. A buyer agent resolves the name and refuses to pay when it is missing, expired, revoked or not retry-safe.</p>
   <div class="scroll"><table><thead><tr><th>Name</th><th>Says</th><th>State right now</th><th>Buyer's decision</th></tr></thead><tbody id="names"><tr><td colspan="4" class="mut">Loading from Hedera…</td></tr></tbody></table></div>
@@ -178,7 +189,8 @@ const ARRANGED = {
 // Who paid for a test, with a label that says whether it counts as outside demand.
 const paidBy = (t) => !t.requestedBy ? '<span class="mut">us, from the command line</span>' : esc(t.requestedBy) + (t.ownRequest === false ? (ARRANGED[t.requestedBy] ? ` <span class="tag plain" title="${esc(ARRANGED[t.requestedBy])}">outside, arranged</span>` : ' <span class="tag ok">outside</span>') : ' <span class="mut">(ours)</span>');
 const isFixture = (t) => t.fixture || /\/\/(localhost|127\.0\.0\.1)[:/]/.test(t.seller) || /\/fixture\//.test(t.seller);
-const logLink = (m) => `<a class="mono" href="${SCAN}/topic/${esc(m.topic)}" target="_blank" rel="noopener">${esc(m.topic)} #${m.seq}</a>`;
+// `short` leaves the topic id out of the label (it stays in the link and the tooltip) where a table is tight for room.
+const logLink = (m, short) => `<a class="mono" href="${SCAN}/topic/${esc(m.topic)}" target="_blank" rel="noopener" title="HCS topic ${esc(m.topic)}, entry ${m.seq}">${short ? "" : esc(m.topic) + " "}#${m.seq}</a>`;
 const SERVICE = "https://shopper-service-xi.vercel.app";
 document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", async () => {
   const out = document.getElementById("tryout"), all = document.querySelectorAll("[data-demo]"), t0 = Date.now();
@@ -300,7 +312,7 @@ function render(ms) {
   document.getElementById("history").innerHTML = [...real].reverse().map((t) => { const [cls, label] = verdict[t.retrySafe] || verdict.unknown;
     const u = (() => { try { const x = new URL(t.seller); return esc(x.host) + '<span class="mut">' + esc(x.pathname) + "</span>"; } catch { return esc(t.seller); } })();
     const by = paidBy(t);
-    return `<tr><td>${when(t.testedAt)}</td><td class="mono">${u}</td><td><span class="tag ${cls}">${label}</span></td><td>${t.payments.map((p) => txLink(p)).join("<br>") || "–"}</td><td class="mono">${by}</td><td>${logLink(t)}</td></tr>`; }).join("") || '<tr><td colspan="6" class="mut">No outside sellers tested yet.</td></tr>';
+    return `<tr><td>${when(t.testedAt)}</td><td class="mono wrap">${u}</td><td><span class="tag ${cls}">${label}</span></td><td>${t.payments.map((p) => txLink(p)).join("<br>") || "–"}</td><td class="mono">${by}</td><td>${logLink(t, true)}</td></tr>`; }).join("") || '<tr><td colspan="6" class="mut">No outside sellers tested yet.</td></tr>';
 
   document.getElementById("fixwrap").hidden = fix.length === 0;
   document.getElementById("fixcount").textContent = fix.length;
@@ -312,8 +324,64 @@ function render(ms) {
   document.getElementById("net").textContent = `Hedera ${NET}, live`;
   document.getElementById("src").innerHTML = `Source: HCS ${TOPICS.length > 1 ? "topics" : "topic"} ${TOPICS.map((t) => `<a href="${SCAN}/topic/${esc(t)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" and ")} on Hedera ${NET}. ${ms.length} entries read at ${new Date().toISOString().slice(11, 19)} UTC; refreshes every 20 s.`;
 }
-async function tick() { try { render(await messages()); } catch (e) { document.getElementById("src").textContent = "Could not read Hedera just now: " + e.message + ". Retrying."; } }
+// The agent's books. Money between the agent and the other accounts we control is neither income nor a cost, and
+// testnet USDC from the faucet is funding, not income. Both lists are shown under the table.
+const AGENT = "0.0.11727234", FEE_PAYER = "0.0.11727236", USDC = "0.0.429274";
+const SINCE = 1796256000; // 3 Dec 2026 00:00 UTC, before these accounts existed; it keeps the mirror node query short
+const OWN = { [FEE_PAYER]: "our fee payer", "0.0.11726896": "our fixture seller", "0.0.11714007": "our developer account" };
+const CAPITAL = { "0.0.11920": "the testnet USDC faucet" };
+const acctLink = (id) => /^0\.0\.\d+$/.test(id) ? `<a class="mono" href="${SCAN}/account/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>` : esc(id);
+// Amounts stay whole numbers of the smallest unit until they are printed.
+const amt = (n, dec) => (n < 0 ? "−" : "") + (Math.abs(n) / 10 ** dec).toFixed(dec).replace(/\.?0+$/, "");
+const money = (x) => [x.hbar ? amt(x.hbar, 8) + " HBAR" : "", x.token ? amt(x.token, 6) + " USDC" : ""].filter(Boolean).join("<br>") || "–";
+async function accountTxs(id) {
+  const out = []; let next = `/api/v1/transactions?account.id=${id}&limit=100&order=desc&timestamp=gte:${SINCE}`;
+  for (let page = 0; next; page++) {
+    if (page >= 20) throw new Error("too many transactions to read");
+    const r = await fetch(MIRROR + next);
+    if (!r.ok) throw new Error("the mirror node answered " + r.status);
+    const j = await r.json(); out.push(...(j.transactions || [])); next = j.links && j.links.next;
+  }
+  return out;
+}
+let lastMs = null, lastBooks = null;
+async function loadBooks() {
+  if (NET !== "testnet") return;
+  try {
+    const { books, feesPaid } = await import("./books.js");
+    const [mine, payer] = await Promise.all([accountTxs(AGENT), accountTxs(FEE_PAYER)]);
+    lastBooks = { ...books(mine, { agent: AGENT, own: Object.keys(OWN), capital: Object.keys(CAPITAL), token: USDC }), payerFees: feesPaid(payer, FEE_PAYER), count: mine.length, at: new Date() };
+    renderBooks();
+  } catch (e) {
+    // Never show half a sum: keep the last full one, or say that it could not be read.
+    if (!lastBooks) document.getElementById("books").innerHTML = `<tr><td colspan="3" class="mut">Could not read the agent's account just now: ${esc(e.message)}. Retrying.</td></tr>`;
+  }
+}
+function renderBooks() {
+  const b = lastBooks; if (!b) return;
+  const fees = b.fees + b.payerFees, arranged = b.parties.reduce((n, p) => n + (ARRANGED[p.account] ? p.in.hbar : 0), 0);
+  const row = (label, h, u) => `<tr><td>${label}</td><td class="mono">${h}</td><td class="mono">${u}</td></tr>`;
+  document.getElementById("books").innerHTML =
+    row("Earned from outside accounts" + (arranged ? ` <span class="mut">(${amt(arranged, 8)} HBAR of it arranged with the buyer)</span>` : ""), amt(b.earned.hbar, 8), amt(b.earned.token, 6)) +
+    row("Paid to the sellers it tested", amt(-b.spent.hbar, 8), amt(-b.spent.token, 6)) +
+    row('Network fees <span class="mut">(paid by the agent and by our fee payer)</span>', amt(-fees, 8), "–") +
+    row("<b>Left over</b>", `<b>${amt(b.earned.hbar - b.spent.hbar - fees, 8)}</b>`, `<b>${amt(b.earned.token - b.spent.token, 6)}</b>`);
+  // What each account is comes from the public log: a seller we tested, a customer who bought a test, or both.
+  const tests = (lastMs || []).filter((m) => m.kind === "seller_test" && !m.demo);
+  const what = (id) => {
+    const hosts = [...new Set(tests.filter((t) => t.quote && t.quote.payTo === id && !isFixture(t)).map((t) => { try { return new URL(t.seller).host; } catch { return t.seller; } }))];
+    const bought = tests.filter((t) => t.requestedBy === id && t.ownRequest === false).length, parts = [];
+    if (bought) parts.push(`customer, bought ${bought} ${bought === 1 ? "test" : "tests"}` + (ARRANGED[id] ? ` <span class="tag plain" title="${esc(ARRANGED[id])}">arranged</span>` : ""));
+    if (hosts.length) parts.push("seller we tested: " + hosts.map(esc).join(", "));
+    return parts.join("<br>") || '<span class="mut">not in our log</span>';
+  };
+  document.getElementById("parties").innerHTML = [...b.parties].sort((x, y) => y.in.hbar - x.in.hbar || y.out.hbar - x.out.hbar || y.out.token - x.out.token)
+    .map((p) => `<tr><td>${acctLink(p.account)}</td><td>${what(p.account)}</td><td class="mono">${money(p.in)}</td><td class="mono">${money(p.out)}</td></tr>`).join("") || '<tr><td colspan="4" class="mut">No outside account yet.</td></tr>';
+  document.getElementById("booksnote").innerHTML = `Read from ${b.count} transactions of ${acctLink(AGENT)} at ${b.at.toISOString().slice(11, 19)} UTC. Left out: ${amt(b.ownIn.hbar, 8)} HBAR that came in from, and ${amt(b.ownOut.hbar, 8)} HBAR that went out to, the accounts we control (${Object.entries(OWN).map(([id, l]) => `${acctLink(id)} ${esc(l)}`).join(", ")}), and ${amt(b.capital.token, 6)} USDC from ${Object.entries(CAPITAL).map(([id, l]) => `${esc(l)} ${acctLink(id)}`).join(", ")}.`;
+}
+async function tick() { try { const ms = await messages(); lastMs = ms; render(ms); renderBooks(); } catch (e) { document.getElementById("src").textContent = "Could not read Hedera just now: " + e.message + ". Retrying."; } }
 tick(); setInterval(tick, 20000);
+loadBooks(); setInterval(loadBooks, 60000);
 </script>
 </body>
 </html>
