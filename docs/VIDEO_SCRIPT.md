@@ -7,6 +7,9 @@ Draft written Fri 4 Dec 2026. Numbers come from the live board on that day; re-c
 - 2 to 4 minutes, 720p or better.
 - Real human voice. No text-to-speech, no music, no speed-up, no phone recording of a screen.
 - Uploaded on ethglobal.com, not as a link.
+- Intro of 20 seconds at most. Cut the waiting. Say what is happening on screen while it happens.
+- Hedera prize: the video must show the agent earning and spending. ENS prize: it must be obvious what the name is for, and the live demo link must work, because a video alone does not qualify.
+- The full checklist is in `docs/SUBMISSION.md`.
 
 ## What the ENS team said they want (ENSv2 workshop, 4 Dec)
 
@@ -46,7 +49,7 @@ Source: https://www.youtube.com/watch?v=-otwPFy2JX4, read from its YouTube trans
 | 0:20 to 0:50 | The two receipts, then click "Try it yourself" on the board | "Same request, same lost answer. A standard x402 client pays twice. With our guard it asks Hedera first: the first payment already settled, so it does not pay again." |
 | 0:50 to 1:30 | Seller cards, then the "Every test we ran" table | "We did not test our own code. We bought from other teams' agents at this hackathon, with their consent. Most charged twice on the first try. Several fixed it, some within minutes, and passed a re-test. Every payment is a link you can check on Hedera." |
 | 1:30 to 2:10 | The board's "Shopper's own name" panel (the records of `x402shopper.eth`), then `npm run ens -- buy` on a revoked name and on a valid one | "Shopper has its own ENS name, in its own ENSv2 registry. The name says what the agent does and where to reach it. Each tested seller is a subname that carries the test result and expires after a day. Before paying, a buyer reads it. This one is revoked: the buyer refuses and signs nothing. This one is current: it pays. The name is a test result, not a promise about the seller." |
-| 2:10 to 2:45 | Income tile, then scroll to "The agent's books" | "Teams pay one HBAR for a test through x402. These paid tests came from outside accounts. Some were arranged with the other team, and the board labels those. These are the agent's books, worked out from its account on Hedera and not from our own log: what it earned, what it paid the sellers it tested, the network fees, and what is left. The paid endpoint also passes its own test: a repeated request gets the first result back and is not charged again." (On 5 Dec the board showed 5 paid tests, 3 of them arranged; earned 5 HBAR, paid to sellers 0.389 HBAR and 0.024 USDC, network fees about 2.07 HBAR, left over about 2.54 HBAR. Say the numbers it shows on the day.) |
+| 2:10 to 2:45 | Income tile, then scroll to "The agent's books" | "Teams pay one HBAR for a test through x402. These paid tests came from outside accounts. Some were arranged with the other team, and the board labels those. These are the agent's books, worked out from its account on Hedera and not from our own log: what it earned, what it paid the sellers it tested, the network fees, and what is left. Every payment is listed below, in and out, each with a link to Hedera. (Click one earned line and one paid line so HashScan opens.) The paid endpoint also passes its own test: a repeated request gets the first result back and is not charged again." (On 5 Dec at 14:25 UTC the board showed 5 paid tests, 3 of them arranged; earned 5 HBAR, paid to sellers 0.489 HBAR and 0.034 USDC, network fees about 2.18 HBAR, left over about 2.33 HBAR. Say the numbers it shows on the day.) |
 | 2:45 to 3:10 | GitHub repo, the fix page | "It is open source and testnet only, with a one-page fix any seller can copy." |
 
 ## Before recording
@@ -58,3 +61,5 @@ Source: https://www.youtube.com/watch?v=-otwPFy2JX4, read from its YouTube trans
 - For Rhizo: say the seller cannot store answers, so it charges again by design. Do not call it broken.
 - Close the Hedera Portal tab and any tab that shows a key before recording.
 - Record once, in one sitting, in your own voice. Upload early.
+- Say in one sentence why another agent would pay for this: it finds out for 1 HBAR whether a seller will charge it twice, before it depends on that seller. A mentor in the Discord gave another team this advice on 5 Dec: show clearly why another agent would pay.
+- If we pick finalist judging, be ready to show the same flow live in 4 minutes.

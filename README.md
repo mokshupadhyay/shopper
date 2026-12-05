@@ -50,7 +50,7 @@ Two fixtures is a check that the test reads the truth correctly, not a survey of
 ## Results board
 Live: https://shopper-board-pink.vercel.app
 
-`web/index.html` is a single static page. It reads the HCS topic from the public Hedera mirror node in the browser and shows the retry demo and every seller test, each payment linked to HashScan. It has no backend and stores nothing, so what it shows is what is on Hedera. It also shows the agent's books (since 5 Dec 2026): what Shopper's account earned from outside accounts, what it paid to the sellers it tested, the network fees and what is left, with every outside account it paid or was paid by. `web/books.js` works these out from the account's transactions on the mirror node, not from our own log; money moved between our own accounts and the testnet USDC from the faucet are left out and the page says how much (`test/books.test.js`). Open it locally with `python3 -m http.server -d web 4173`. Use `?topic=0.0.x` to point it at another topic.
+`web/index.html` is a single static page. It reads the HCS topic from the public Hedera mirror node in the browser and shows the retry demo and every seller test, each payment linked to HashScan. It has no backend and stores nothing, so what it shows is what is on Hedera. It also shows the agent's books (since 5 Dec 2026): what Shopper's account earned from outside accounts, what it paid to the sellers it tested, the network fees and what is left, with every outside account it paid or was paid by, and one line for each of those payments with a link to its transaction on HashScan. `web/books.js` works these out from the account's transactions on the mirror node, not from our own log; money moved between our own accounts and the testnet USDC from the faucet are left out and the page says how much (`test/books.test.js`). Open it locally with `python3 -m http.server -d web 4173`. Use `?topic=0.0.x` to point it at another topic.
 
 ## Buy a test (live, Hedera testnet)
 Service: https://shopper-service-xi.vercel.app
@@ -97,7 +97,42 @@ All three buyer outcomes were run on Sepolia on 4 Dec 2026 with a fixture name, 
 
 After expiry and after revocation the resolver still returned the old `retry-safe: yes` text record. That is why the buyer reads the registry state first and never trusts the records alone.
 
-## Run
+## Architecture
+Everything is in this repo. Results are kept on Hedera and in ENS, not in a database of ours.
+
+| Part | Code | What it does |
+|---|---|---|
+| The agent's service | `src/service.ts` (Express, on Vercel) | `GET /test` is the paid endpoint (x402, 1 HBAR). It runs the seller test, logs the result and returns it. Also `/demo` (free, on our own fixture sellers), `/agent`, `/limits`, `/health` and the two fixture sellers. |
+| Facilitator | `src/facilitator.ts` (inside the service) | Verifies a customer's signed transfer, adds our fee payer's signature and submits it to Hedera. |
+| Seller test | `src/probe.ts` | An unpaid call, a paid call, then the same request with the same key and a fresh payment. Counts the settled payments on the mirror node. |
+| Buyer and guard | `src/buyer.ts`, `src/guard.ts`, `src/spend.ts` | The x402 client the agent pays sellers with. It asks Hedera before paying for the same request again, and holds the limit per payment and per day. |
+| Public log | `src/hcs.ts` | Every result is one message on HCS topic `0.0.11727237`. |
+| Names | `src/ens.ts`, `src/policy.ts` | Publishes each result as an ENSv2 subname on Sepolia. The buyer rule reads the name before paying. |
+| Replay | `src/replay.ts` | Makes the paid endpoint retry-safe: the same key or payment id gets the first result back. |
+| Board | `web/index.html`, `web/books.js` (static, on Vercel) | Reads the HCS topic and the agent's account from the public mirror node, in the browser. |
+
+One paid test, step by step:
+
+1. A customer's agent calls `GET /test?url=<seller>`, gets a 402 and sends a signed payment of 1 HBAR to the agent's account.
+2. Shopper checks the seller's price against its limits, then buys from the seller with its own account, and repeats the request with the same key and a fresh payment on offer.
+3. It reads the mirror node to count how many of its payments settled.
+4. It writes the result to the HCS topic and to the seller's ENS name.
+5. The customer's payment is settled and the result is returned. The board shows the new row.
+
+Accounts (Hedera testnet): the agent `0.0.11727234` earns and spends; `0.0.11727236` is our facilitator's fee payer; `0.0.11726896` is our fixture seller.
+
+## Economic model
+Testnet only. Every amount here is test HBAR or test USDC, so none of it is real revenue.
+
+- **What it sells.** One seller test for 1 HBAR, paid over x402 to the agent's own account. The buyers are other agents (or their teams) that want to know whether a seller charges twice before they depend on it, and sellers that want a public result showing they pass.
+- **What a test costs the agent.** The seller's own price, once or twice: it pays twice only when the seller charges the retry. It refuses a seller dearer than 0.25 HBAR (or 0.05 USDC) per call, so one test costs at most 0.5 HBAR in seller payments. On top come the network fees for settling the customer's payment, for the HCS message and for its own payments.
+- **Limits.** At most 10 HBAR and 1 USDC paid out in any 24 hours. The total is read from the mirror node (`GET /limits`).
+- **Unpaid work is in the same books.** Tests we ran ourselves from the command line (with the seller's consent) and the free demo cost the agent money and earn nothing. That is why the left-over figure is not simply "1 HBAR per paid test minus that test's cost".
+- **Not in the Hedera books.** The gas for the ENS names is paid in Sepolia test ETH, on another chain.
+- **The ledger.** The board's "The agent's books" section works the totals out from the account's transactions on the mirror node, and lists every payment from or to an outside account with a link to HashScan. On 5 Dec 2026 at 14:25 UTC it showed: 5 HBAR earned (5 paid tests from 3 outside accounts, 3 of the tests arranged with the buyer's team), 0.489 HBAR and 0.034 USDC paid to the sellers it tested, about 2.18 HBAR in network fees, about 2.33 HBAR left.
+- **What this does not show.** Nobody has paid on mainnet, and three of the five paid tests were arranged. It shows that the flow works end to end and that teams used it during the event. It is not proof of demand.
+
+## Setup and run
 ```bash
 npm i
 npm test                 # guard rule, no network needed
