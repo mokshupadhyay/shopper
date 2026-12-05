@@ -92,9 +92,23 @@ export async function receiptOf<R>(wait: () => Promise<R>, direct: () => Promise
   }
 }
 
-async function send(request: Parameters<ReturnType<typeof publicClient>["simulateContract"]>[0]): Promise<{ hash: Hex; result: unknown }> {
+/** Runs `fn` again after a wait when it throws, up to `attempts` times in all, and throws the last error. */
+export async function retrying<T>(fn: () => Promise<T>, attempts: number, waitMs: number, sleep: (ms: number) => Promise<unknown> = (ms) => new Promise((ok) => setTimeout(ok, ms))): Promise<T> {
+  for (let n = 1; ; n++) {
+    try { return await fn(); } catch (e) {
+      if (n >= attempts) throw e;
+      await sleep(waitMs);
+    }
+  }
+}
+
+// How often the dry run of a transaction is asked again when it follows another transaction of ours (see publishResult).
+const DRY_RUNS_AFTER_A_WRITE = 5;
+
+async function send(request: Parameters<ReturnType<typeof publicClient>["simulateContract"]>[0], dryRuns = 1): Promise<{ hash: Hex; result: unknown }> {
   const pub = publicClient(), { account, client } = wallet();
-  const sim = await pub.simulateContract({ ...request, account } as never);
+  // Only the dry run is repeated. Nothing has been sent at that point, so asking again cannot send a transaction twice.
+  const sim = await retrying(() => pub.simulateContract({ ...request, account } as never), dryRuns, 3_000);
   const hash = await client.writeContract(sim.request as never);
   const receipt = await receiptOf(() => pub.waitForTransactionReceipt({ hash, timeout: 45_000 }), () => pub.getTransactionReceipt({ hash }));
   if (receipt.status !== "success") throw new Error(`transaction reverted: ${hash}`);
@@ -140,12 +154,16 @@ export async function publishResult(config: EnsConfig, label: string, r: { retry
   const pub = publicClient(), { account } = wallet(), name = `${label}.${config.parent}`, txs: Hex[] = [];
   const state = await pub.readContract({ address: config.registry, abi: registryAbi, functionName: "getState", args: [idOf(label)] });
   // Expiry can only be extended on a live name, so a still-registered name is removed and registered again.
-  if (state.status === STATUS_REGISTERED) txs.push((await send({ address: config.registry, abi: registryAbi, functionName: "unregister", args: [idOf(label)] })).hash);
+  const wasLive = state.status === STATUS_REGISTERED;
+  if (wasLive) txs.push((await send({ address: config.registry, abi: registryAbi, functionName: "unregister", args: [idOf(label)] })).hash);
+  // Right after one of our transactions the RPC can still answer from the block before it. The dry run of the next
+  // step is then refused (a register straight after an unregister reverted with 0xdef545a4 on 5 Dec 2026, twice),
+  // and the name was left unregistered for a seller that had just passed. So the dry run is asked again a few times.
   txs.push((await send({ address: config.registry, abi: registryAbi, functionName: "register",
-    args: [label, account.address, zeroAddress, config.resolver, 0n, BigInt(Math.floor(expiresAt.getTime() / 1000))] })).hash);
+    args: [label, account.address, zeroAddress, config.resolver, 0n, BigInt(Math.floor(expiresAt.getTime() / 1000))] }, wasLive ? DRY_RUNS_AFTER_A_WRITE : 1)).hash);
   const records: [string, string][] = [[KEYS.retrySafe, r.retrySafe], [KEYS.delivered, String(r.delivered)], [KEYS.testedAt, r.testedAt], [KEYS.seller, r.seller], [KEYS.hcs, r.hcs ?? ""], [KEYS.status, "active"]];
   txs.push((await send({ address: config.resolver, abi: resolverAbi, functionName: "multicall",
-    args: [records.map(([k, v]) => encodeFunctionData({ abi: resolverAbi, functionName: "setText", args: [dns(name), k, v] }))] })).hash);
+    args: [records.map(([k, v]) => encodeFunctionData({ abi: resolverAbi, functionName: "setText", args: [dns(name), k, v] }))] }, DRY_RUNS_AFTER_A_WRITE)).hash);
   return { name, expiresAt: expiresAt.toISOString(), txs };
 }
 

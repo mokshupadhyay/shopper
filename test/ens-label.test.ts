@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { receiptOf, sellerLabel } from "../src/ens.js";
+import { receiptOf, retrying, sellerLabel } from "../src/ens.js";
 
 describe("sellerLabel", () => {
   it("keeps host and path, without the known TLD", () => {
@@ -69,5 +69,32 @@ describe("receiptOf: a receipt the first wait missed", () => {
   });
   it("fails with the original error when the receipt never shows", async () => {
     await expect(receiptOf(async () => { throw boom; }, async () => null, 3, 0)).rejects.toBe(boom);
+  });
+});
+
+describe("retrying: the dry run of a transaction that follows another one of ours", () => {
+  const noWait = () => { const waits: number[] = []; return { waits, sleep: async (ms: number) => void waits.push(ms) }; };
+  it("does not ask twice when the first answer is good", async () => {
+    let calls = 0; const w = noWait();
+    expect(await retrying(async () => { calls++; return "ok"; }, 5, 3000, w.sleep)).toBe("ok");
+    expect(calls).toBe(1);
+    expect(w.waits).toEqual([]);
+  });
+  it("asks again after a refusal and returns the first good answer", async () => {
+    let calls = 0; const w = noWait();
+    const out = await retrying(async () => { if (++calls < 3) throw new Error("reverted: 0xdef545a4"); return calls; }, 5, 3000, w.sleep);
+    expect(out).toBe(3);
+    expect(w.waits).toEqual([3000, 3000]);
+  });
+  it("gives up after the last try and reports the last error", async () => {
+    let calls = 0; const w = noWait();
+    await expect(retrying(async () => { throw new Error(`refused ${++calls}`); }, 3, 10, w.sleep)).rejects.toThrow("refused 3");
+    expect(calls).toBe(3);
+    expect(w.waits).toHaveLength(2); // no wait after the last try
+  });
+  it("one try means no second ask", async () => {
+    let calls = 0;
+    await expect(retrying(async () => { calls++; throw new Error("no"); }, 1, 10, noWait().sleep)).rejects.toThrow("no");
+    expect(calls).toBe(1);
   });
 });
