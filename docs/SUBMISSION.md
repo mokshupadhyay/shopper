@@ -1,6 +1,6 @@
 # Submission text (draft)
 
-Draft written Sat 5 Dec 2026 for the ETHGlobal Agentic Markets project page. Numbers are from the live board on 5 Dec 2026 at 14:04 UTC. Re-check every number on the board before pasting. Moksh fills in and submits the form himself.
+Draft written Sat 5 Dec 2026 for the ETHGlobal Agentic Markets project page. Numbers are from the live board on 5 Dec 2026 at 14:25 UTC. Re-check every number on the board before pasting. Moksh fills in and submits the form himself.
 
 ## Links
 
@@ -20,10 +20,10 @@ Shopper is an agent that finds out which sellers do this. It pays a seller its n
 
 What happened during the hackathon (Hedera testnet, 5 Dec 2026):
 
-- We tested 6 seller endpoints from 5 other teams, each with the team's consent.
+- We tested 7 seller endpoints from 6 other teams, each with the team's consent.
 - 4 charged twice on the first test. 3 of those shipped a fix and passed a re-test. The fourth sells LLM answers it cannot store, so it charges again by design.
 - Three outside agents paid Shopper 1 HBAR per test over x402: 5 paid tests, 5 HBAR. Three of the five were arranged with the buyer's team, and the board labels those.
-- The board shows the agent's books, worked out from its account on Hedera's mirror node: 5 HBAR earned, 0.389 HBAR and 0.024 USDC paid to the sellers it tested, about 2.13 HBAR in network fees, about 2.48 HBAR left. All of it is testnet money.
+- The board shows the agent's books, worked out from its account on Hedera's mirror node: 5 HBAR earned, 0.489 HBAR and 0.034 USDC paid to the sellers it tested, about 2.18 HBAR in network fees, about 2.33 HBAR left. All of it is testnet money.
 
 Shopper also has a buyer-side guard. Before paying for the same request again it asks Hedera whether the earlier payment settled. A Hedera transaction id can only settle inside its validity window, so the answer is always one of: paid, wait, or safe to pay again.
 
@@ -50,7 +50,7 @@ ENS (ENSv2 on Sepolia):
 - The agent describes itself with the ENSIP-26 agent records (`agent-context`, `agent-endpoint[web]`, `agent-endpoint[x402]`).
 - A buyer reads the registry state first, then the records, and refuses a seller whose name is missing, expired, revoked or not retry-safe. We found that after expiry the resolver still returned the old record, which is why the registry state is read first.
 
-Tests: 235 unit tests (vitest) and a type check. Changes went in as pull requests with small commits.
+Tests: 239 unit tests (vitest) and a type check. Changes went in as pull requests with small commits.
 
 One thing worth noting: a seller that charges every fresh payment is not breaking the x402 spec. The idempotency extension is optional. The board says so, and it shows whether a seller's 402 declares the extension.
 
