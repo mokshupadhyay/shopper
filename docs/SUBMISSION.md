@@ -2,6 +2,72 @@
 
 Draft written Sat 5 Dec 2026 for the ETHGlobal Agentic Markets project page. Numbers are from the live board on 5 Dec 2026 at 14:25 UTC. Re-check every number on the board before pasting. Moksh fills in and submits the form himself.
 
+## Submission checklist (from the organisers)
+
+Sources: the organiser's post in the Discord information channel (5 Dec 2026, 10:08 UTC), the "Judging and Rules" page and the prize pages on ethglobal.com, all read on 5 Dec 2026. Read them again on the day if anything looks different.
+
+The form
+
+- [ ] Submit by **Sun 6 Dec 2026, 12:00 pm ET (22:30 IST)**. Our own target is 17:00 IST.
+- [ ] Editing is allowed until the deadline and re-submitting is unlimited. **Press Submit after every edit**, or the edit is not saved.
+- [ ] Needed: title, short description, description, repo link, demo link and the video. The video is mandatory.
+- [ ] Last step: up to 3 partner prizes. For each one the form asks how we used their technology, for feedback, and for comments. The text is under "Partner prize answers" below.
+- [ ] Pick the judging option: "Finalist and Partner Prizes" or "Partner Prizes Only". See "Open decisions".
+- [ ] Track: from scratch. If the page shows a track mismatch, go through the submission steps again to fix it.
+- [ ] Team: only staked and confirmed hackers can be on the team. Check that Vivek shows as confirmed.
+- [ ] If the page says "Your repositories have failed the following checks", read the message. Submitting is still possible and the organisers re-check.
+- [ ] It worked when the page shows confetti and "You Did It".
+
+The video (the upload fails, or the video is rejected, otherwise)
+
+- [ ] 2 to 4 minutes. The Hedera prize allows 5, but the event limit is 4.
+- [ ] 720p or better.
+- [ ] Your own voice, clear, no noise or echo. No background music. No text-to-speech or AI voice-over.
+- [ ] Not sped up. Not a phone recording of a screen. Not music and text in place of talking.
+- [ ] Intro of 20 seconds at most, then the project working. Cut the waiting. A slide has 4 bullets at most.
+- [ ] Say what is happening on screen while it happens (organiser's advice in the mentorship channel, 5 Dec).
+- [ ] Upload early.
+
+The repo
+
+- [x] All work was done after the event opened (3 Dec 2026). The first commit is from 4 Dec.
+- [x] Small commits and pull requests. The first commit is large only because of `package-lock.json`.
+- [x] Libraries are named in the README and `package.json`.
+- [ ] AI use is documented with the files and parts it touched. See "AI use" below: Moksh confirms the wording.
+- [ ] The rules say a project built from written specs must include the specs, prompts and planning notes in the repo. The specs given to free-pi are not in the repo. See "Open decisions".
+
+How it is judged
+
+- Round 1 is read without a call. The criteria are technicality, originality, practicality, usability and wow factor.
+- Finalists get a live call: 4 minutes of demo and 3 minutes of questions (what inspired it, which tools and why, which problems we solved). It must be possible to show the project working live.
+
+## Prize requirements and where we stand
+
+Hedera, "Most Profitable Agent"
+
+| Requirement | Where we stand (5 Dec 2026) |
+|---|---|
+| An agent with its own Hedera account that earns and spends | Yes. `0.0.11727234` was paid for 5 tests and paid the sellers it tested. |
+| A revenue and cost ledger for the demo period, with transactions viewable on HashScan | Yes. "The agent's books" on the board, with one line per payment linked to HashScan. |
+| Revenue from counterparties other than the builder | Yes, with a caveat we state ourselves: 3 outside accounts, and 3 of the 5 paid tests were arranged with the buyer's team. Our own accounts are left out of income. |
+| Public repo with a README covering setup, architecture and the economic model | Yes. The README has those three sections. |
+| Demo video showing the agent earning and spending | To do on Sunday. Show the books and one payment in each direction. |
+| Extra: mainnet with real revenue | No. Testnet only. |
+| Extra: earning from other teams' agents during the hackathon | Yes. |
+| Extra: revenue and cost ledger published on HCS | Partly. Every test, with its payments and who paid for it, is on HCS topic `0.0.11727237`. The totals are worked out from the account's transactions. |
+| Extra: discoverable through UCP or a directory | No. |
+| Extra: on-chain identity with ERC-8004 or HCS-14 | No. The agent's identity is its ENS name. |
+
+ENS, "Best Integration of AI Agents with ENSv2"
+
+| Requirement | Where we stand (5 Dec 2026) |
+|---|---|
+| It is obvious how ENS improves the agent's identity or discoverability, not a cosmetic add-on | Yes. A buyer reads the seller's name before paying and refuses when it is missing, expired, revoked or not retry-safe. The agent's own name carries the ENSIP-26 records. |
+| Names registered on Sepolia or mainnet, and they resolve | Sepolia. Seller names expire after 24 hours by design, so re-run the tests shortly before submitting, and again while judging is open, or the judges see expired names. |
+| The demo works, with no hard-coded values | Yes. The board reads the agent's records live from Sepolia through `GET /agent`. |
+| A link to a working live demo (a video alone does not qualify) | https://shopper-board-pink.vercel.app |
+| Bonus: mainnet | No. |
+
 ## Links
 
 - Demo: https://shopper-board-pink.vercel.app
@@ -23,7 +89,7 @@ What happened during the hackathon (Hedera testnet, 5 Dec 2026):
 - We tested 7 seller endpoints from 6 other teams, each with the team's consent.
 - 4 charged twice on the first test. 3 of those shipped a fix and passed a re-test. The fourth sells LLM answers it cannot store, so it charges again by design.
 - Three outside agents paid Shopper 1 HBAR per test over x402: 5 paid tests, 5 HBAR. Three of the five were arranged with the buyer's team, and the board labels those.
-- The board shows the agent's books, worked out from its account on Hedera's mirror node: 5 HBAR earned, 0.489 HBAR and 0.034 USDC paid to the sellers it tested, about 2.18 HBAR in network fees, about 2.33 HBAR left. All of it is testnet money.
+- The board shows the agent's books, worked out from its account on Hedera's mirror node, with every payment linked to HashScan: 5 HBAR earned, 0.489 HBAR and 0.034 USDC paid to the sellers it tested, about 2.18 HBAR in network fees, about 2.33 HBAR left. All of it is testnet money.
 
 Shopper also has a buyer-side guard. Before paying for the same request again it asks Hedera whether the earlier payment settled. A Hedera transaction id can only settle inside its validity window, so the answer is always one of: paid, wait, or safe to pay again.
 
@@ -50,18 +116,64 @@ ENS (ENSv2 on Sepolia):
 - The agent describes itself with the ENSIP-26 agent records (`agent-context`, `agent-endpoint[web]`, `agent-endpoint[x402]`).
 - A buyer reads the registry state first, then the records, and refuses a seller whose name is missing, expired, revoked or not retry-safe. We found that after expiry the resolver still returned the old record, which is why the registry state is read first.
 
-Tests: 239 unit tests (vitest) and a type check. Changes went in as pull requests with small commits.
+Tests: 241 unit tests (vitest) and a type check. Changes went in as pull requests with small commits.
 
 One thing worth noting: a seller that charges every fresh payment is not breaking the x402 spec. The idempotency extension is optional. The board says so, and it shows whether a seller's 402 declares the extension.
 
 ## AI use
 
-Written with Claude Code (Anthropic) as a coding assistant, directed and reviewed by the team. Some files were written with free-pi (DeepSeek V4.1 Flash) from a written spec and then reviewed; the README lists them.
+The rules ask for "where and how AI tools were used", down to the files. Draft, for Moksh to check and finish in his own words:
+
+- Claude Code (Anthropic) was used as a coding assistant on the code, tests, board page and docs in `src/`, `test/`, `web/`, `scripts/` and `docs/`. It wrote code and tests from the team's instructions and ran the checks.
+- free-pi (DeepSeek V4.1 Flash) wrote `src/report.ts`, `src/report-cli.ts`, `src/policy.ts`, `src/badge.ts`, `src/seller-kit.ts` and their tests, plus `test/ens-label.test.ts` and `docs/FIX_DOUBLE_CHARGE.md`, from a written spec.
+- What the team did: **Moksh to write this part.** Only list what is true, for example: who chose the problem and the rules, who talked to the other teams, who set up the accounts and wallets, what was reviewed and how.
+- Say also whether any image, voice or video was made with AI. The video must be a real voice.
+
+## Partner prize answers
+
+Paste one block per prize on the last step of the form. Check each sentence is still true first.
+
+### Hedera: how we used it
+
+- The agent has its own Hedera account (`0.0.11727234`). It is paid 1 HBAR per test over x402 (`@x402/hedera`, exact scheme) and pays the sellers it tests in HBAR or in testnet USDC, an HTS token. We run our own facilitator, whose account pays the network fee.
+- Every test result is one message on Hedera Consensus Service topic `0.0.11727237`.
+- The test, the buyer's guard, the daily spending limit and the books all read the mirror node. A Hedera transaction id can only settle inside its validity window, so "did my earlier payment settle?" always has an answer: paid, wait, or safe to pay again.
+- The board has no backend. It reads the topic and the agent's account from the mirror node in the browser, and links every payment to HashScan.
+
+### Hedera: feedback
+
+- A fee payer in the x402 flow worked well: a customer needs no HBAR for fees, and the transaction id is known before the payment is sent. That is what makes our guard possible.
+- Mirror node: following `links.next` on the transactions list with `order=asc` gave us empty pages. `order=desc` with a `timestamp=gte:` bound worked, so we use that.
+- `@x402/hedera` does not re-export the topic classes. We import them from the same SDK copy it depends on, and pin that version.
+- 4 of the 7 seller endpoints we tested charged twice on a retried request. A short idempotency example in the x402 on Hedera guide (the `payment-identifier` extension, or an `Idempotency-Key`) would prevent most of that.
+
+### ENS: how we used it
+
+- Shopper owns `x402shopper.eth` on ENSv2 Sepolia, with its own registry and its own permissioned resolver.
+- Each tested seller is a subname that carries the test result as text records and expires after 24 hours. A failed re-test unregisters the name.
+- A buyer agent reads the name before paying: the registry state first, then the records. It refuses a seller whose name is missing, expired, revoked or not retry-safe.
+- The agent describes itself with the ENSIP-26 records (`agent-context`, `agent-endpoint[web]`, `agent-endpoint[x402]`). The board reads them live.
+
+### ENS: feedback
+
+- Our own registry with a permissioned resolver made per-seller names with an expiry simple to build.
+- After a name expired or was unregistered, the resolver still returned the old text records. A client that reads only the records would trust a revoked result, so we read the registry state first. A note in the docs would help.
+- Registering a name right after unregistering it was refused in the dry run (error `0xdef545a4`) until the RPC caught up. We now repeat the dry run up to 5 times, 3 seconds apart.
+- ENSIP-26 lists `mcp`, `a2a` and `web` as endpoint protocols. An agent reached by a paid HTTP call has no listed value; we used `agent-endpoint[x402]`.
 
 ## Prizes to apply for
 
 - Hedera: Most Profitable Agent
 - ENS: Best Integration of AI Agents with ENSv2
+- The form allows a third. Leave it empty unless a third sponsor's technology is really used in the project.
+
+## Open decisions (Moksh)
+
+1. Judging option. "Finalist and Partner Prizes" means a possible live call on Mon 7 Dec at 12:00 ET (22:30 IST): 4 minutes of demo, 3 minutes of questions. "Partner Prizes Only" has no call.
+2. The "what the team did" part of the AI section.
+3. The specs and prompts given to free-pi were not saved as files. Either add them to the repo (for example `docs/specs/`) or say in the AI section that they were given as chat prompts.
+4. Vivek: staked and confirmed on the team page?
+5. Seller names expire after 24 hours. Decide whether to re-run the tests once a day while judging is open.
 
 ## Before pasting
 
