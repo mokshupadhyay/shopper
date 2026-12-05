@@ -38,9 +38,11 @@ export function requestInit(request: PaidRequest = {}, idempotencyKey?: string):
   return { method: request.method ?? (request.body !== undefined ? "POST" : "GET"), headers, ...(request.body !== undefined ? { body: request.body } : {}) };
 }
 
-export function createBuyer(o: { accountId: string; privateKey: string; network: string; ledger: Ledger; salt: string; fetchTx?: FetchTx; maxTinybarsPerPayment?: string; extraAssets?: AllowedAsset[]; daily?: DailyGate }): Buyer {
+export function createBuyer(o: { accountId: string; privateKey: string; network: string; ledger: Ledger; salt: string; fetchTx?: FetchTx; maxTinybarsPerPayment?: string; extraAssets?: AllowedAsset[]; daily?: DailyGate; fetch?: typeof fetch }): Buyer {
   const signer = createClientHederaSigner(o.accountId, PrivateKey.fromStringECDSA(o.privateKey), { network: o.network });
-  let lastTx: string | undefined;
+  // What the payment being made now is: its transaction id, and the guard's ledger key when it is to be recorded.
+  // One buyer makes one payment at a time; two payments at once would share these.
+  let lastTx: string | undefined, recordAs: string | undefined;
   const network = o.network as `${string}:${string}`;
   // The client refuses any asset it was not told about. HBAR is always allowed; tokens only when listed. Each has a hard cap per payment.
   const client = x402Client.fromConfig({
@@ -53,22 +55,26 @@ export function createBuyer(o: { accountId: string; privateKey: string; network:
     const why = await daily.refuse(r.asset, r.amount);
     return why ? { abort: true as const, reason: why } : undefined;
   });
-  // The transaction id is fixed when the payment is signed, before anything is sent. Record it then,
-  // so a crash or a lost response after this point still leaves a trail to reconcile.
+  // The transaction id is fixed when the payment is signed, before anything is sent. It goes into the ledger here,
+  // not when the answer comes back: an answer that never arrives (a timeout, a dropped connection, a crash) is the
+  // case the guard exists for, and the next attempt must still find this id to ask Hedera about it.
   client.onAfterPaymentCreation(async ({ paymentPayload, selectedRequirements }) => {
     daily?.signed(selectedRequirements.asset, selectedRequirements.amount);
     const b64 = (paymentPayload.payload as { transaction?: string }).transaction;
     lastTx = b64 ? Transaction.fromBytes(Buffer.from(b64, "base64")).transactionId?.toString() : undefined;
+    if (lastTx && recordAs) o.ledger.add(recordAs, lastTx);
   });
-  const paidFetch = wrapFetchWithPayment(fetch, client);
+  const paidFetch = wrapFetchWithPayment(o.fetch ?? fetch, client);
   const fetchTx = o.fetchTx ?? mirrorFetcher(mirrorNodeUrlForNetwork(o.network));
 
   // `record` = also write the payment into the guard's ledger under this key.
   const pay = async (url: string, key?: string, record = false, request: PaidRequest = {}) => {
     lastTx = undefined;
-    const res = await paidFetch(url, requestInit(request, key));
-    if (lastTx && key && record) o.ledger.add(key, lastTx);
-    return { res, txId: lastTx };
+    recordAs = record ? key : undefined;
+    try {
+      const res = await paidFetch(url, requestInit(request, key));
+      return { res, txId: lastTx };
+    } finally { recordAs = undefined; }
   };
   return {
     pay: (url, idempotencyKey, request) => pay(url, idempotencyKey, false, request),
