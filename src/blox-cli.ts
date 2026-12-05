@@ -1,4 +1,5 @@
 // Shopper's buyer rule on a governed Account (Bloxchain Protocol, Ethereum Sepolia).
+//   npm run blox -- keys                     once: add the four throwaway keys to .env (prints addresses only)
 //   npm run blox -- setup                    one time: fund the keys, deploy the test tokens, mint the Account, set its rules
 //   npm run blox -- clear <topic> <seq> [hrs]  clear or withdraw a seller's payout address from a logged test (default 24 h)
 //   npm run blox -- pay <seller url> <amount> [--other-token]   the buyer agent pays a seller's payout address through the Account
@@ -6,12 +7,12 @@
 //   npm run blox -- status                   balances and clearances, read from the chain
 // All state that is safe to publish is kept in web/bloxchain.json (addresses and transaction hashes, never a key).
 import "dotenv/config";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   createPublicClient, createWalletClient, encodeFunctionData, formatEther, getAddress, http, keccak256, parseEther, parseUnits, toBytes,
   type Abi, type Address, type Hex,
 } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
 import official from "@bloxchain/contracts/official-deployed-addresses.json" with { type: "json" };
 import {
@@ -254,6 +255,17 @@ async function tryEditRules(s: State, buyerKey: Hex): Promise<Step> {
   }
 }
 
+/** Adds any missing throwaway key to .env. Only the public addresses are printed. */
+function keysCmd() {
+  const names = ["BLOX_OWNER_KEY", "BLOX_BROADCASTER_KEY", "BLOX_RECOVERY_KEY", "BLOX_BUYER_KEY"];
+  for (const n of names) {
+    const have = process.env[n];
+    const key = (have ? (have.startsWith("0x") ? have : `0x${have}`) : generatePrivateKey()) as Hex;
+    if (!have) appendFileSync(new URL("../.env", import.meta.url), `${n}=${key}\n`);
+    console.log(`${n}: ${have ? "already set" : "added"}, address ${privateKeyToAccount(key).address}`);
+  }
+}
+
 /** Re-reads the reason for every refused transaction already saved (no new transactions). */
 async function reasons() {
   const s = load();
@@ -287,7 +299,8 @@ async function status() {
 }
 
 const [cmd, a, b, c] = process.argv.slice(2);
-if (cmd === "setup") await setup();
+if (cmd === "keys") keysCmd();
+else if (cmd === "setup") await setup();
 else if (cmd === "clear" && a && b) await clear(a, Number(b), Number(c ?? 24));
 else if (cmd === "pay" && a && b) {
   const s = load(), other = process.argv.includes("--other-token");
@@ -296,4 +309,4 @@ else if (cmd === "pay" && a && b) {
 } else if (cmd === "demo") await demo();
 else if (cmd === "status") await status();
 else if (cmd === "reasons") await reasons();
-else console.log("usage: npm run blox -- setup | clear <topic> <seq> [hours] | pay <seller url> <amount> [--other-token] | demo | status");
+else console.log("usage: npm run blox -- keys | setup | clear <topic> <seq> [hours] | pay <seller url> <amount> [--other-token] | demo | status");
