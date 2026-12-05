@@ -12,8 +12,8 @@ The form
 - [ ] Editing is allowed until the deadline and re-submitting is unlimited. **Press Submit after every edit**, or the edit is not saved.
 - [ ] Needed: title, short description, description, repo link, demo link and the video. The video is mandatory.
 - [ ] Last step: up to 3 partner prizes (we apply for Hedera, ENS and Particle CS). For each one the form asks how we used their technology, for feedback, and for comments. The text is under "Partner prize answers" below.
-- [ ] Pick the judging option: "Finalist and Partner Prizes" or "Partner Prizes Only". See "Open decisions".
-- [ ] Track: from scratch. If the page shows a track mismatch, go through the submission steps again to fix it.
+- [x] Judging option: **"Partner Prizes Only"** (decided by Moksh on 5 Dec 2026: he cannot join the Monday call).
+- [x] Track: **from scratch** (confirmed by Moksh on 5 Dec 2026). The ENS prize is closed to Continuity projects (answer in #agentic-markets-chat, 5 Dec 16:51 UTC). If the page shows a track mismatch, go through the submission steps again to fix it.
 - [ ] Team: only staked and confirmed hackers can be on the team. Check that Vivek shows as confirmed.
 - [ ] If the page says "Your repositories have failed the following checks", read the message. Submitting is still possible and the organisers re-check.
 - [ ] It worked when the page shows confetti and "You Did It".
@@ -34,7 +34,7 @@ The repo
 - [x] Small commits and pull requests. The first commit is large only because of `package-lock.json`.
 - [x] Libraries are named in the README and `package.json`.
 - [x] Particle CS: `FEEDBACK.md` is at the root of the repo.
-- [ ] Particle CS: **Moksh sends the Bloxchain Builder Feedback Form** (repo URL plus the link to `FEEDBACK.md`), and the submission text says it was sent. See "Particle CS: feedback form" below.
+- [x] Particle CS: Moksh sent the Bloxchain Builder Feedback Form on 5 Dec 2026 (he confirmed in chat). Original note: **Moksh sends the Bloxchain Builder Feedback Form** (repo URL plus the link to `FEEDBACK.md`), and the submission text says it was sent. See "Particle CS: feedback form" below.
 - [ ] AI use is documented with the files and parts it touched. See "AI use" below: Moksh confirms the wording.
 - [ ] The rules say a project built from written specs must include the specs, prompts and planning notes in the repo. The specs given to free-pi are not in the repo. See "Open decisions".
 
@@ -79,7 +79,7 @@ Particle CS, "Best Governed Agentic App with Bloxchain Protocol"
 | Repo shows setup, architecture and explorer links | Yes: README section "The same rule on-chain", with the setup and every transaction linked on Etherscan. |
 | The video shows an allowed and a rejected action | To do on Sunday. Show the board section "The same rule, enforced on-chain" and open one allowed and one refused transaction. |
 | `FEEDBACK.md` at the root of the repo | Yes. |
-| Feedback form sent | **Moksh to send.** See below. |
+| Feedback form sent | Yes: Moksh sent it on 5 Dec 2026. Keep the sentence "feedback form sent" in the Particle CS answer. |
 
 ## Links
 
@@ -206,7 +206,7 @@ The prize asks every team to send the Bloxchain Builder Feedback Form. Moksh sen
 
 ## Open decisions (Moksh)
 
-1. Judging option. "Finalist and Partner Prizes" means a possible live call on Mon 7 Dec at 12:00 ET (22:30 IST): 4 minutes of demo, 3 minutes of questions. "Partner Prizes Only" has no call.
+1. Judging option: decided, "Partner Prizes Only" (no live call). If Moksh changes his mind: "Finalist and Partner Prizes" means a live call on Mon 7 Dec at 12:00 ET (22:30 IST), 4 minutes of demo and 3 of questions.
 2. The "what the team did" part of the AI section.
 3. The specs and prompts given to free-pi were not saved as files. Either add them to the repo (for example `docs/specs/`) or say in the AI section that they were given as chat prompts.
 4. Vivek: staked and confirmed on the team page?
