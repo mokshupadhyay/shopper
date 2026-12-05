@@ -151,6 +151,33 @@ The rules ask for "where and how AI tools were used", down to the files. Draft, 
 - What the team did: **Moksh to write this part.** Only list what is true, for example: who chose the problem and the rules, who talked to the other teams, who set up the accounts and wallets, what was reviewed and how.
 - Say also whether any image, voice or video was made with AI. The video must be a real voice.
 
+## ETHGlobal form, step by step
+
+Read from the project page on 5 Dec 2026 (23:40 IST). The page says "You cannot submit your project yet, but you can start filling out some information". It does not say why or when that changes, so look again on Sunday morning. Steps on the left: Project details, Images, Tech stack, Track & prizes, Video, Future, Final.
+
+| Step | What to put | Status |
+|---|---|---|
+| Project name | Shopper | To fill |
+| Category | Artificial Intelligence (already chosen) | Done |
+| Emoji | Your choice | To fill |
+| Demo link | https://shopper-board-pink.vercel.app | To fill |
+| Short description | "Short description (100 characters at most)" below. It is 94 characters. | To fill |
+| Description | The "Description" section below (about 2,600 characters, the form needs at least 280). | To fill |
+| How it's made | The "How it's made" section below (about 2,900 characters, at least 280). If the form cuts it, trim the bullets, not the numbers. | To fill |
+| GitHub repository | `mokshupadhyay/shopper` (public) | To fill |
+| Images | Take them on Sunday after the final ENS publish, so the names show Active: (1) top of the board with the stat tiles, (2) the seller cards, (3) the agent's books, (4) the on-chain section, (5) the ENS names table. Claude can take them; you upload. | To do on Sunday |
+| Tech stack | TypeScript, Node.js, Express, Vercel, Hedera (HCS, HTS, mirror node), x402 (`@x402/hedera`), Hiero SDK, ENSv2 and ENSIP-26 (Sepolia), Bloxchain Protocol (`@bloxchain/sdk`, `@bloxchain/contracts`), Solidity, Foundry, viem, vitest | To fill |
+| Track & prizes | Hedera: Most Profitable Agent. ENS: Best Integration of AI Agents with ENSv2. Particle CS: Best Governed Agentic App with Bloxchain Protocol. Judging: Partner Prizes Only. | To fill |
+| Video | 2 to 4 minutes, your own voice. The checklist shows this step as complete already; check it. | Check |
+| Future | Draft below. Edit freely. | To fill |
+| Final | Read everything once, then **Submit**. Press Submit again after every later edit. | Last |
+
+Future (draft, edit freely; nothing here is promised):
+
+> If we keep building: a one-call check any seller can run before launch, with a pass or fail badge to show; a small buyer library that reads the seller's ENS name before paying; more kinds of retry (timeouts, partial answers); and mainnet only if sellers agree, because testing spends real money. Today it is testnet only.
+
+Dry run of the video's buyer scene (5 Dec 2026, our own fixtures, `npm run ens -- buy <url>`): the retry-safe fixture's name is **revoked**, so the buyer refuses and signs nothing (this is the "revoked" scene). The charges-again fixture has **no name**, so the buyer refuses ("no-record"). For the "it pays" scene, publish the passed fixture test first: `npm run ens -- publish 0.0.11727237 45`, then run `buy` again.
+
 ## Partner prize answers
 
 Paste one block per prize on the last step of the form. Check each sentence is still true first.
@@ -211,6 +238,7 @@ The prize asks every team to send the Bloxchain Builder Feedback Form. Moksh sen
 3. The specs and prompts given to free-pi were not saved as files. Either add them to the repo (for example `docs/specs/`) or say in the AI section that they were given as chat prompts.
 4. Vivek: staked and confirmed on the team page?
 5. Seller names expire after 24 hours. Decide whether to re-run the tests once a day while judging is open.
+7. ENS names expire 24 hours after publishing, so by the time judges look (from Mon 7 Dec) most show "Expired". Options: (a) re-publish the latest result of every seller on Sunday with a 24-hour expiry, (b) re-publish with a longer expiry, for example 72 hours, and say so openly, (c) re-test the sellers (each third-party test needs Moksh's yes). `npm run ens -- publish 0.0.11727237 <seq> <hours>` does (a) and (b) without testing anyone.
 6. The Bloxchain clearances on the gated token last 24 hours (the fixture clearance ends Sun 6 Dec 22:00 IST). The saved results and the transactions do not change, so the board section stays. Run `npm run blox -- clear 0.0.11727237 <seq>` again only if you want to show a live payment in the video.
 
 ## Before pasting
