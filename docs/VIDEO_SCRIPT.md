@@ -55,7 +55,8 @@ Source: https://www.youtube.com/watch?v=-otwPFy2JX4, read from its YouTube trans
 ## What changed on the board (6 Dec, for recording)
 
 - A sticky bar at the top jumps to each section. Use it instead of scrolling while recording.
-- New panel "Charged twice, then passed a re-test" (under "Sellers tested"): the gap between the failed and the passing run, with links to both. It is computed from the log, so read the gaps off the screen, do not use numbers from this file.
+- New panel "Charged twice, then passed a re-test": the first section on the board, right under the headline numbers, above "What one retry costs". It shows the gap between the failed and the passing run, with links to both. It is computed from the log, so read the gaps off the screen, do not use numbers from this file. Use it in the 0:55 scene: scroll up to it, say "[N] fixed it and passed a re-test", then jump to "Sellers tested" for the cards.
+- "Try it yourself": the service runs one demo at a time. Click one button, let it finish (about 12 to 25 seconds), and wait about a minute before the other. If you see "a demo test is already running", wait and click again. Checked live on 6 Dec after the merge: the charges-twice button settled 2 payments for one order and the retry-safe button settled 1. Each press adds one fixture line to the log (#58 and #59 that day); fixtures are not counted in the board numbers.
 - The "Shopper's own name" names table is read live from Sepolia through `GET /names` (free). If a note under the table says it fell back to the log, wait a few seconds and reload.
 
 ## Script v2 (about 3 minutes 35; the limit is 4)
