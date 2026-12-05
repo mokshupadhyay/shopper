@@ -1,0 +1,75 @@
+{
+  "chainId": 11155111,
+  "setup": {
+    "account": "0x74fa159d1ab0374e570e0975ae24398a9ca2db018f6c5d0f1d10da8a99bb84ce",
+    "whitelist": "0x3316e4e01210ebf2d7428bc9e5472a1711d8504641c287e5fa46dfb1deea131a",
+    "roles.role": "0xe0d82112ee36f3c71fae58da083552fb0ef0bcee0169a568fbe3a1cd6f0451b7",
+    "roles.wallet": "0xcb5bc73aec39d56d7960ea27f6e48619adb7337ff603e9943407d3093949d637",
+    "roles.buyerTransfer": "0x6c46deafa18c4350e6d373c84578631f94d684c0def479e478729f5e130f5965",
+    "roles.buyerHandler": "0x74caf7b8ad2cf8ccc3cc388ec7ceb5b00e9d05d3566154232651dc8215a59af8",
+    "roles.broadcasterTransfer": "0x62df3f2962d4fc844315788b3db56a29e09b35037d3f3bd9f4ce22f8f2ab4a81",
+    "funding": "0xdc7f10ec112b62bb93a394417bd57ed29dcf5824332169a68a036299c25a1e82"
+  },
+  "clearances": [
+    {
+      "seller": "https://shopper-service-xi.vercel.app/fixture/retry-safe/quote",
+      "payout": "0xc0c2ba95196a8208c23589037a8ff9b9eaa71774",
+      "until": "2026-12-06T16:30:24.000Z",
+      "tx": "0xc069ba1a0b9ba27b1271ae137bf15302dd9fb51ed029e91606a7160034dc32b8",
+      "hcs": "0.0.11727237#45"
+    },
+    {
+      "seller": "https://shopper-service-xi.vercel.app/fixture/charges-again/quote",
+      "payout": "0x3765e383bc040061bbbbadc70f56c4febc6e6f9d",
+      "until": null,
+      "tx": "0xb036bc5bf0b2e508782928f48f1bb9baaa1a28c26e3918219a66f598fc0ebd13",
+      "hcs": "0.0.11727237#46"
+    }
+  ],
+  "demo": [
+    {
+      "step": "pay a seller that passed the retry test",
+      "outcome": "allowed",
+      "tx": "0xfeef7d1b5ff88c8a2685dbbe35668bedaef0ead012ee4d9deefb8a8612146d28",
+      "at": "2026-12-05T17:03:36.692Z"
+    },
+    {
+      "step": "pay a seller that charged twice",
+      "outcome": "refused",
+      "by": "gated token",
+      "name": "RecipientNotCleared",
+      "plain": "The token only pays addresses Shopper has cleared, and this seller is not cleared. The Account accepted the request and the token refused inside it, so no money moved.",
+      "tx": "0xd0c40d6a4871d4258c3266516b3a23144887343a653b31c6dead6bae1522427c",
+      "at": "2026-12-05T17:04:16.152Z"
+    },
+    {
+      "step": "pay in a token the Account does not allow",
+      "outcome": "refused",
+      "by": "governed account",
+      "name": "TargetNotWhitelisted",
+      "plain": "The Account only calls token contracts on its list, and this one is not on it.",
+      "tx": "0x5b3d2a9cd81d51e413aa80398a09f426bbae8c276dcaddbfa7240a3fafb12764",
+      "at": "2026-12-05T17:04:28.834Z"
+    },
+    {
+      "step": "the buyer agent tries to change the Account's rules",
+      "outcome": "refused",
+      "by": "role rules",
+      "name": "SignerNotAuthorized",
+      "plain": "This key has no right to change the Account's rules.",
+      "tx": "0xf26e82a390f603cd8e682e02f7a3c8911b0f40be46269b96eab3f159b0fbc597",
+      "at": "2026-12-05T17:04:42.045Z"
+    }
+  ],
+  "owner": "0x42F9B51E49451b4F55397CA777EE0c43250EA2D5",
+  "broadcaster": "0xEA5f9652EB551d59b423D414ffb1eF4E5d81e9D0",
+  "recovery": "0x0607Acae4f5C63E4763288Eb4Bd5189A3266640F",
+  "buyer": "0xAb19956627Ba6eC1377Ab7576c99A8BA3823Fe58",
+  "shopper": "0xC55f0De3B8Bc418D60F8f77eBccCf908A4BE7B92",
+  "gateToken": "0x7342B07619f74c4985b480370E1dD6A8B8a23B46",
+  "otherToken": "0x90A03F66067437109f9dAdF63192953F2cFBa7b1",
+  "updatedAt": "2026-12-05T17:06:08.941Z",
+  "factory": "0xd0B7fb73518a6F02A06213c909EcB9F410C48Da8",
+  "account": "0xaf1F2995Dd0A9277298A1Bf8E1fFc706D6Ad0eAC",
+  "buyerRole": "0x85900f92a9e4676752bb3d00de209ee4d85d5162ac2148cbb9f1f355bb1b9113"
+}

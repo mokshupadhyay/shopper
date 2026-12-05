@@ -16,13 +16,16 @@
     "report": "tsx src/report-cli.ts",
     "setup:ens": "tsx scripts/setup-ens-wallet.ts",
     "ens": "tsx src/ens-cli.ts",
-    "setup:usdc": "tsx scripts/associate-usdc.ts"
+    "setup:usdc": "tsx scripts/associate-usdc.ts",
+    "blox": "tsx src/blox-cli.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@bloxchain/contracts": "2.0.0",
+    "@bloxchain/sdk": "2.0.2",
     "@hiero-ledger/sdk": "2.90.1",
     "@x402/core": "^2.33.0",
     "@x402/express": "^2.33.0",

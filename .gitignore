@@ -6,3 +6,6 @@ dist
 .guard-ledger.json
 .vercel
 .env*
+
+contracts/out
+contracts/cache

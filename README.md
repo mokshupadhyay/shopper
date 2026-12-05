@@ -97,6 +97,48 @@ All three buyer outcomes were run on Sepolia on 4 Dec 2026 with a fixture name, 
 
 After expiry and after revocation the resolver still returned the old `retry-safe: yes` text record. That is why the buyer reads the registry state first and never trusts the records alone.
 
+## The same rule on-chain: a governed Account (Bloxchain Protocol, Sepolia)
+For the Particle CS prize. Shopper's buyer rule (pay only a seller that passed a fresh retry test) also runs as a rule on Ethereum Sepolia, in a governed Account from [Bloxchain Protocol](https://github.com/PracticalParticle/Bloxchain-Protocol), built with `@bloxchain/sdk` 2.0.2 and `@bloxchain/contracts` 2.0.0 and its official deployment addresses. Our feedback on the SDK is in [`FEEDBACK.md`](FEEDBACK.md).
+
+**What stops what**
+
+| Part | What it enforces |
+|---|---|
+| Governed Account ([`0xaf1F…0eAC`](https://sepolia.etherscan.io/address/0xaf1F2995Dd0A9277298A1Bf8E1fFc706D6Ad0eAC)) | Only a `transfer` of a whitelisted token goes through. Only the buyer key may sign one, and only the broadcaster key may send it. Only the owner key may change these rules. |
+| Gated token `ShopperGateUSD` ([`0x7342…3B46`](https://sepolia.etherscan.io/address/0x7342B07619f74c4985b480370E1dD6A8B8a23B46), `contracts/`) | Pays only an address Shopper has cleared, with an expiry. Shopper clears a seller when its retry test passes (`npm run blox -- clear <topic> <seq>`, using the same `decide()` the buyer uses on Hedera) and withdraws the clearance when it fails. |
+
+Why two layers: Bloxchain's whitelist is per (token, function), so it cannot say who may be paid. The token holds that rule. The Account holds which token, which key, and who may edit the rules. The Account's three locks are all used: `cloneBlox` initialises it, one guard batch whitelists the token, and role batches create `BUYER_AGENT` with the buyer key and its two grants.
+
+**Result of `npm run blox -- demo` (5 Dec 2026, Sepolia)**
+
+| What the buyer agent tried | Result | Who decided | Transaction |
+|---|---|---|---|
+| Pay a seller that passed the retry test | went through (10 sgUSD arrived) | all rules allowed it | [`0xfeef…6d28`](https://sepolia.etherscan.io/tx/0xfeef7d1b5ff88c8a2685dbbe35668bedaef0ead012ee4d9deefb8a8612146d28) |
+| Pay a seller that charged twice | refused, no money moved | the token: `RecipientNotCleared` | [`0xd0c4…427c`](https://sepolia.etherscan.io/tx/0xd0c40d6a4871d4258c3266516b3a23144887343a653b31c6dead6bae1522427c) |
+| Pay in a token the Account does not allow | refused | the Account: `TargetNotWhitelisted` | [`0x5b3d…2764`](https://sepolia.etherscan.io/tx/0x5b3d2a9cd81d51e413aa80398a09f426bbae8c276dcaddbfa7240a3fafb12764) |
+| The buyer key tries to change the rules | refused | the role rules: `SignerNotAuthorized` | [`0xf26e…c597`](https://sepolia.etherscan.io/tx/0xf26e82a390f603cd8e682e02f7a3c8911b0f40be46269b96eab3f159b0fbc597) |
+
+The first refusal is accepted by the Account and refused by the token inside it, so that transaction shows as successful on the explorer and the transfer inside it failed (the Account records it as failed). The other two reverted as a whole. The reasons are read by replaying each call one block earlier and decoding the error (`npm run blox -- reasons`), not guessed. They also show in the board's "The same rule, enforced on-chain" section.
+
+**Setup transactions:** [create the Account](https://sepolia.etherscan.io/tx/0x74fa159d1ab0374e570e0975ae24398a9ca2db018f6c5d0f1d10da8a99bb84ce) · [whitelist the token](https://sepolia.etherscan.io/tx/0x3316e4e01210ebf2d7428bc9e5472a1711d8504641c287e5fa46dfb1deea131a) · [create the role](https://sepolia.etherscan.io/tx/0xe0d82112ee36f3c71fae58da083552fb0ef0bcee0169a568fbe3a1cd6f0451b7) · [add the buyer key](https://sepolia.etherscan.io/tx/0xcb5bc73aec39d56d7960ea27f6e48619adb7337ff603e9943407d3093949d637) · [buyer may sign a transfer](https://sepolia.etherscan.io/tx/0x6c46deafa18c4350e6d373c84578631f94d684c0def479e478729f5e130f5965) · [buyer may use the entry point](https://sepolia.etherscan.io/tx/0x74caf7b8ad2cf8ccc3cc388ec7ceb5b00e9d05d3566154232651dc8215a59af8) · [broadcaster may send it](https://sepolia.etherscan.io/tx/0x62df3f2962d4fc844315788b3db56a29e09b35037d3f3bd9f4ce22f8f2ab4a81) · [fund the Account](https://sepolia.etherscan.io/tx/0xdc7f10ec112b62bb93a394417bd57ed29dcf5824332169a68a036299c25a1e82) · clearances: [retry-safe fixture, HCS #45](https://sepolia.etherscan.io/tx/0xc069ba1a0b9ba27b1271ae137bf15302dd9fb51ed029e91606a7160034dc32b8), [charges-again fixture, HCS #46, withdrawn](https://sepolia.etherscan.io/tx/0xb036bc5bf0b2e508782928f48f1bb9baaa1a28c26e3918219a66f598fc0ebd13).
+
+**Run it yourself.** Needs Sepolia test ETH in the `ENS_*` wallet (see `npm run setup:ens`). `.env` is never committed.
+```bash
+npm run blox -- keys                       # adds the four throwaway BLOX_*_KEY keys to .env and prints their addresses
+npm run blox -- setup                      # fund keys, deploy tokens, create the Account and its rules, mint test tokens
+npm run blox -- clear 0.0.11727237 45      # clear a seller from a logged test (a failed test withdraws it)
+npm run blox -- demo                       # one payment that goes through and three that are refused
+npm run blox -- status                     # balances and clearances, read from the chain
+```
+`contracts/artifacts.json` holds the compiled token, so Foundry is not needed to run it. The seven Solidity tests run with `forge test` in `contracts/`.
+
+**What is real and what is not**
+- Real: the Account, the roles, the whitelist, the token and every transaction above are on Ethereum Sepolia.
+- Stand-in: Bloxchain cannot run on Hedera today (the Account needs more gas than one Hedera transaction allows, as its team told us), so this guard pays a stand-in Sepolia address for each of our two fixture sellers (`payoutAddressFor`, derived from the seller's url; nobody holds a key for it). Real sellers are still tested and paid on Hedera.
+- The test tokens have no value. The four keys are throwaway Sepolia keys.
+- Clearances last 24 hours and are written by one key (Shopper's). That is a trust assumption, not decentralisation.
+- Not used: the time-locked path and the recovery role.
+
 ## Architecture
 Everything is in this repo. Results are kept on Hedera and in ENS, not in a database of ours.
 
@@ -109,6 +151,7 @@ Everything is in this repo. Results are kept on Hedera and in ENS, not in a data
 | Public log | `src/hcs.ts` | Every result is one message on HCS topic `0.0.11727237`. |
 | Names | `src/ens.ts`, `src/policy.ts` | Publishes each result as an ENSv2 subname on Sepolia. The buyer rule reads the name before paying. |
 | Replay | `src/replay.ts` | Makes the paid endpoint retry-safe: the same key or payment id gets the first result back. |
+| On-chain rule | `src/blox-cli.ts`, `src/blox-guard.ts`, `contracts/` | The buyer rule as a Bloxchain governed Account and a gated token on Sepolia (see the section above). |
 | Board | `web/index.html`, `web/books.js` (static, on Vercel) | Reads the HCS topic and the agent's account from the public mirror node, in the browser. |
 
 One paid test, step by step:

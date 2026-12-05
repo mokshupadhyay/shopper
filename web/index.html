@@ -17,6 +17,7 @@
   --bg:#0d1210;--paper:#151c18;--ink:#e9efe9;--mut:#98a69d;--line:#27322b;--soft:#1b2520;
   --ok:#62d69d;--okbg:#11301f;--bad:#ff8f85;--badbg:#3a1916;--unk:#f0cf6a;--unkbg:#332a0c;--link:#8ec5ff;--accent:#e9efe9;color-scheme:dark}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:1080px;margin:0 auto;padding-block:36px 64px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:44px}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;text-wrap:balance;margin:0}
@@ -146,6 +147,13 @@ footer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
   <div id="agent" class="mut" aria-live="polite">Loading from Sepolia…</div>
 </section>
 
+<section class="sec" id="chainrule" hidden>
+  <h2>The same rule, enforced on-chain</h2>
+  <p>Shopper's buyer rule (pay only a seller that passed a fresh retry test) also runs as a rule on Ethereum Sepolia, in a governed Account from Bloxchain Protocol. A buyer key can ask the Account to pay; the Account and a gated test token decide. Hedera cannot host a Bloxchain Account today, so this part pays stand-in addresses for our two fixture sellers with a test token that has no value.</p>
+  <div class="scroll"><table><thead><tr><th>What the buyer agent tried</th><th>Result</th><th>Who decided</th><th>Transaction</th></tr></thead><tbody id="chainsteps"><tr><td colspan="4" class="mut">Loading from Sepolia results…</td></tr></tbody></table></div>
+  <p class="mut" id="chainnote" style="font-size:14px"></p>
+</section>
+
 <section class="cta">
   <h2>Sell over x402 on Hedera? Get tested.</h2>
   <p>One paid call. Shopper buys from your endpoint, runs the retry test, logs the result and adds your row here. 1 HBAR on testnet, paid over x402.</p>
@@ -219,6 +227,21 @@ fetch(`${SERVICE}/agent`).then((r) => r.ok ? r.json() : Promise.reject(new Error
     + (ctx ? `<details style="margin-top:14px"><summary>agent-context: what the name tells another agent</summary><pre class="ctx">${esc(ctx)}</pre></details>` : "")
     + `<p class="mut" style="font-size:13.5px;margin-top:10px">Shopper's own ENSv2 registry ${scan(a.registry)} and resolver ${scan(a.resolver)} on Sepolia.</p>`;
 }).catch(() => { document.getElementById("agent").textContent = "Could not read the name from Sepolia right now."; });
+
+// The on-chain buyer rule (Bloxchain, Sepolia). A public results file written by `npm run blox`; hidden if it is missing or empty.
+fetch("bloxchain.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))).then((b) => {
+  const hash = (h) => typeof h === "string" && /^0x[0-9a-fA-F]{64}$/.test(h), addr = (a) => typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a);
+  const eth = "https://sepolia.etherscan.io/";
+  const addrLink = (a) => addr(a) ? `<a class="mono" href="${eth}address/${a}" target="_blank" rel="noopener">${a.slice(0, 10)}…</a>` : "";
+  const steps = Array.isArray(b.demo) ? b.demo : [];
+  if (!steps.length) return;
+  const rows = steps.map((s) => `<tr><td>${esc(s.step)}</td><td>${s.outcome === "allowed" ? '<span class="tag ok">went through</span>' : '<span class="tag bad">refused</span>'}</td>`
+    + `<td>${s.outcome === "allowed" ? '<span class="mut">all rules allowed it</span>' : esc(s.by || "") + (s.name ? ` <span class="mono mut">${esc(s.name)}</span>` : "")}</td>`
+    + `<td>${hash(s.tx) ? `<a class="mono" href="${eth}tx/${s.tx}" target="_blank" rel="noopener">${s.tx.slice(0, 10)}…</a>` : '<span class="mut">none (refused before sending)</span>'}</td></tr>`).join("");
+  document.getElementById("chainsteps").innerHTML = rows;
+  document.getElementById("chainnote").innerHTML = `Governed Account ${addrLink(b.account)} · gated token ${addrLink(b.gateToken)} · other token ${addrLink(b.otherToken)}. Ethereum Sepolia, test tokens only. Results file updated ${esc(when(b.updatedAt))}.`;
+  document.getElementById("chainrule").hidden = false;
+}).catch(() => { /* optional panel */ });
 const verdict = { yes: ["ok", "Retry-safe"], no: ["bad", "Charges twice on a retry"], unknown: ["unk", "Could not tell"] };
 
 async function messages() {
