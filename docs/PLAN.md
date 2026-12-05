@@ -52,7 +52,7 @@ Their checklist:
 | Sat night | Build the Account, the allowed and the refused payment on Sepolia. Then the board panel, tests, README, `FEEDBACK.md`, submission text, video scene. Go/no-go: if the Account is not working after about three hours, drop the third prize and submit with two. |
 | Sun morning | Re-run the seller tests so the ENS names show Active. Record the video (4:00 at most). |
 | Sun by 15:00 | Upload the video, paste the text from `docs/SUBMISSION.md`, send the Particle CS feedback form, pick the three prizes, press Submit. |
-| Sun 16:30 | Re-run the seller tests again so the names stay Active for 24 more hours. |
+| Sun about 10:00 | Superseded 6 Dec: re-publish each seller's latest result with a 72 hour expiry BEFORE recording, so the names show Active on camera and stay Active while judges look. Order for the day: `docs/VIDEO_SCRIPT.md`, "Sunday order". |
 | Sun 17:00 | Target: submitted. |
 
 ## If something goes wrong

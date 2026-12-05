@@ -47,27 +47,78 @@ Source: https://www.youtube.com/watch?v=-otwPFy2JX4, read from its YouTube trans
 - His demo buyer had three guard rails: a limit per payment, a limit per day, and a list of allowed sellers. Shopper's buyer has a limit per payment, the ENS check on the seller and, since 5 Dec, a limit per day whose total is read from Hedera (`GET /limits` on the service shows it live).
 - The talk did not mention retries, duplicate charges or idempotency at all.
 
-## Script (about 3 minutes 40; the limit is 4)
+## Where the video stands (6 Dec 2026)
+
+- The script below is ready. **No video is recorded yet.** Only Moksh can record it: his own voice, no text-to-speech.
+- Draft v2 (6 Dec) fixes three things in the 4 Dec draft: the Hedera and Bloxchain scenes had too many words for their time (about 200 words a minute; people follow about 140), each sponsor's proof now comes with the sponsor named out loud so a reviewer who skips around finds it, and the ENS names are now published before recording so they show Active on camera.
+
+## Script v2 (about 3 minutes 35; the limit is 4)
+
+Speak at a calm pace: about 140 words a minute. Numbers in [brackets] are read off the board while recording, not from this file.
 
 | Time | On screen | Say |
 |---|---|---|
-| 0:00 to 0:20 | Board headline | "When an AI agent pays for something and the answer gets lost, it retries. If the seller treats that as a new order, the agent pays twice. Shopper finds out which sellers do that." |
-| 0:20 to 0:50 | The two receipts, then click "Try it yourself" on the board | "Same request, same lost answer. A standard x402 client pays twice. With our guard it asks Hedera first: the first payment already settled, so it does not pay again." |
-| 0:50 to 1:30 | Seller cards, then the "Every test we ran" table | "We did not test our own code. We bought from other teams' agents at this hackathon, with their consent. Most charged twice on the first try. Several fixed it, some within minutes, and passed a re-test. Every payment is a link you can check on Hedera." |
-| 1:30 to 2:10 | The board's "Shopper's own name" panel (the records of `x402shopper.eth`), then `npm run ens -- buy` on a revoked name and on a valid one | "Shopper has its own ENS name, in its own ENSv2 registry. The name says what the agent does and where to reach it. Each tested seller is a subname that carries the test result and expires after a day. Before paying, a buyer reads it. This one is revoked: the buyer refuses and signs nothing. This one is current: it pays. The name is a test result, not a promise about the seller." |
-| 2:10 to 2:45 | Income tile, then scroll to "The agent's books" | "Teams pay one HBAR for a test through x402. These paid tests came from outside accounts. Some were arranged with the other team, and the board labels those. These are the agent's books, worked out from its account on Hedera and not from our own log: what it earned, what it paid the sellers it tested, the network fees, and what is left. Every payment is listed below, in and out, each with a link to Hedera. (Click one earned line and one paid line so HashScan opens.) The paid endpoint also passes its own test: a repeated request gets the first result back and is not charged again." (On 5 Dec at 17:10 UTC the board showed 5 paid tests, 3 of them arranged; earned 5 HBAR, paid to sellers 0.489 HBAR and 0.049 USDC, network fees about 2.22 HBAR, left over about 2.29 HBAR. Say the numbers it shows on the day.) |
-| 2:45 to 3:20 | The board's "The same rule, enforced on-chain" section, then open the allowed transaction and the "charged twice" refusal on Etherscan | "The same buyer rule also runs on-chain, in a governed Account from Bloxchain on Sepolia. A buyer key can ask the Account to pay; the Account and a gated token decide. This seller passed its retry test, so the payment goes through. This one charged twice, so the token refuses it. The Account also refuses a token that is not on its list, and refuses the buyer key when it tries to change the rules. Bloxchain cannot run on Hedera yet, so this part pays stand-in addresses for our two test sellers with a test token." |
-| 3:20 to 3:40 | GitHub repo, the fix page | "It is open source and testnet only, with a one-page fix any seller can copy." |
+| 0:00 to 0:20 | Board headline | "An AI agent pays for something, the answer gets lost, and it retries. If the seller treats the retry as a new order, the agent pays twice. Shopper tests which sellers do that, with real testnet payments." |
+| 0:20 to 0:55 | The two receipts, then click "Try it yourself" and let it run | "Same request, same lost answer. A standard x402 client pays again. Our guard asks Hedera first. The first payment already settled, so it does not pay twice. This button runs it live, no wallet needed." (Keep talking while it loads: "here it asks Hedera, and here is the result.") |
+| 0:55 to 1:30 | Seller cards, then the "Every test we ran" table | "We did not test our own code. With their consent, we bought from other teams' agents at this hackathon. [N] sellers tested. [N] charged twice on the first try. [N] fixed it and passed a re-test. Every payment is a link you can check on Hedera." |
+| 1:30 to 2:05 | The "Shopper's own name" panel (`x402shopper.eth`), then the terminal: `npm run ens -- buy` on a revoked name, then on a current one | "For ENS: Shopper has its own name, in its own ENSv2 registry, with records that say what the agent does and where to reach it. Each tested seller is a subname that carries the test result, and it expires, so a buyer never reads an old result. Before paying, a buyer reads the name. This one is revoked: the buyer refuses and signs nothing. This one is current: it pays. The name is a test result, not a promise about the seller." |
+| 2:05 to 2:40 | Income tile, then "The agent's books". Click one earned line and one paid line so HashScan opens | "For Hedera: this agent has its own account. Other teams pay one HBAR through x402 for a test. [N] paid tests came from outside accounts, and [N] of them were arranged with the other team: the board labels those. The books are worked out from the account on Hedera, not from our own log: earned, paid to the sellers it tested, network fees, and what is left. That is testnet money. Here is one payment in, and one out." |
+| 2:40 to 3:15 | "The same rule, enforced on-chain" section, then the allowed transaction and the "charged twice" refusal on Etherscan | "For Particle CS: the same buyer rule runs on-chain, in a governed Bloxchain Account on Sepolia. This seller passed its test, so the payment goes through. This one charged twice, so our gated token refuses it. The Account also refuses a token that is not on its list, and refuses the buyer key when it tries to change the rules. Bloxchain cannot run on Hedera yet, so this part pays stand-in addresses with a test token." |
+| 3:15 to 3:35 | GitHub repo, then the board link on screen | "It is open source and testnet only. The live board is open to anyone, with no wallet. Thanks for watching." |
 
-## Before recording
+Why another agent would pay (say it once, in the Hedera scene if there is time): for 1 HBAR it finds out whether a seller will charge it twice, before it depends on that seller.
 
-- Re-run the tests on the live sellers so their names show "Active" (they expire after 24 hours).
-- Replace "most" and "several" in scene 3 with the exact counts from the board.
-- Do not say "first", "only" or "guarantee".
-- Particle CS scene: open the two Etherscan transactions in tabs before recording (links are in the README and on the board). If the video runs over 4:00, cut the fix-page scene first, then shorten this one to the allowed and the "charged twice" cases.
-- Do not call the left-over figure "profit" without saying it is testnet money. The books change with every test the agent runs (each one adds fees and a payment to the seller), so read the numbers off the board while recording. Money that moved between our own accounts and the faucet's USDC are left out, and the note under the table says how much.
-- For Rhizo: say the seller cannot store answers, so it charges again by design. Do not call it broken.
-- Close the Hedera Portal tab and any tab that shows a key before recording.
-- Record once, in one sitting, in your own voice. Upload early.
-- Say in one sentence why another agent would pay for this: it finds out for 1 HBAR whether a seller will charge it twice, before it depends on that seller. A mentor in the Discord gave another team this advice on 5 Dec: show clearly why another agent would pay.
-- If we pick finalist judging, be ready to show the same flow live in 4 minutes.
+## What each sponsor must see
+
+| Sponsor | Proof in the video | Time |
+|---|---|---|
+| Hedera | The agent's own account earning and spending; HashScan open on one payment in and one out | 2:05 to 2:40 |
+| ENS | The name's purpose is clear (a buyer reads it before paying); one refusal and one payment; the live board link | 1:30 to 2:05, 3:15 to 3:35 |
+| Particle CS | One allowed and one refused action, enforced on-chain, with the Account and the gated token named | 2:40 to 3:15 |
+
+## Sunday order (replaces the 16:30 re-publish in `PLAN.md`)
+
+The names must show Active on camera, so publish first and record after.
+
+| When (IST) | Who | What |
+|---|---|---|
+| About 10:00 | Claude | Re-publish each seller's latest result with a 72 hour expiry (no new third-party tests). Publish fixture #45 so "it pays" works. Read the board numbers to you. |
+| About 10:30 | Moksh | Set up the screen (below). Rehearse once with a timer. |
+| About 11:00 | Moksh | Record. Two or three takes at most. |
+| About 12:00 | Claude | Take the 5 screenshots. |
+| By 14:00 | Moksh | Upload the video on ethglobal.com, fill the form. |
+| By 17:00 | Moksh | Press Submit. |
+
+State openly in the README and `SUBMISSION.md` that judging used a 72 hour expiry instead of the default 24 hours.
+
+## Recording kit
+
+Screen and sound:
+- Mac: press Cmd+Shift+5, choose "Record Entire Screen", and set Microphone to your mic. Quiet room, no music, no speed-up. Quality 720p or better (a full screen is fine).
+- Turn on Do Not Disturb. Hide the bookmarks bar. Browser zoom 125 percent so text reads at 720p. Terminal font 18 or larger.
+- Close the Hedera Portal tab and every tab that shows a key or a seed.
+- Cutting and switching tabs are allowed. Do not speed anything up.
+
+Tabs, in the order you use them (open them before you press record):
+1. Board: https://shopper-board-pink.vercel.app (top)
+2. Same board, scrolled to "Shopper's own name"
+3. Terminal in the `shopper` folder
+4. Same board, scrolled to "The agent's books"
+5. One HashScan payment in and one out (links from the books table)
+6. Same board, "The same rule, enforced on-chain", and the two Etherscan transactions (allowed and "charged twice")
+7. GitHub repo: github.com/mokshupadhyay/shopper
+
+Terminal commands, in order:
+1. `npm run ens -- buy <the revoked fixture url>` (refuses, "revoked")
+2. `npm run ens -- buy <the retry-safe fixture url>` (pays, after fixture #45 is published)
+
+Rehearsal: read the script once with a timer. Aim for 3:20 to 3:40. If you pass 3:50, cut the sentence about the books ("worked out from the account...") before you cut a scene.
+
+## Rules to keep
+
+- Do not say "first", "only" or "guarantee". Say "test result", never "safe seller".
+- Say "arranged" for the swaps and "testnet money" for the left-over figure. Do not call it profit.
+- For Rhizo: the seller cannot store answers, so it charges again by design. Do not call it broken.
+- Replace every [N] with the number on the board at the moment you record.
+- Upload early. If the upload fails, try another network (a project in the Discord reported image uploads failing and was told to try a different network).
+- If we ever pick finalist judging, be ready to show the same flow live in 4 minutes.
