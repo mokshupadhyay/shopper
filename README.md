@@ -50,7 +50,7 @@ Two fixtures is a check that the test reads the truth correctly, not a survey of
 ## Results board
 Live: https://shopper-board-pink.vercel.app
 
-`web/index.html` is a single static page. It reads the HCS topic from the public Hedera mirror node in the browser and shows the retry demo and every seller test, each payment linked to HashScan. It has no backend and stores nothing, so what it shows is what is on Hedera. Open it locally with `python3 -m http.server -d web 4173`. Use `?topic=0.0.x` to point it at another topic.
+`web/index.html` is a single static page. It reads the HCS topic from the public Hedera mirror node in the browser and shows the retry demo and every seller test, each payment linked to HashScan. It has no backend and stores nothing, so what it shows is what is on Hedera. It also shows the agent's books (since 5 Dec 2026): what Shopper's account earned from outside accounts, what it paid to the sellers it tested, the network fees and what is left, with every outside account it paid or was paid by. `web/books.js` works these out from the account's transactions on the mirror node, not from our own log; money moved between our own accounts and the testnet USDC from the faucet are left out and the page says how much (`test/books.test.js`). Open it locally with `python3 -m http.server -d web 4173`. Use `?topic=0.0.x` to point it at another topic.
 
 ## Buy a test (live, Hedera testnet)
 Service: https://shopper-service-xi.vercel.app
