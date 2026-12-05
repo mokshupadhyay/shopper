@@ -52,6 +52,12 @@ Source: https://www.youtube.com/watch?v=-otwPFy2JX4, read from its YouTube trans
 - The script below is ready. **No video is recorded yet.** Only Moksh can record it: his own voice, no text-to-speech.
 - Draft v2 (6 Dec) fixes three things in the 4 Dec draft: the Hedera and Bloxchain scenes had too many words for their time (about 200 words a minute; people follow about 140), each sponsor's proof now comes with the sponsor named out loud so a reviewer who skips around finds it, and the ENS names are now published before recording so they show Active on camera.
 
+## What changed on the board (6 Dec, for recording)
+
+- A sticky bar at the top jumps to each section. Use it instead of scrolling while recording.
+- New panel "Charged twice, then passed a re-test" (under "Sellers tested"): the gap between the failed and the passing run, with links to both. It is computed from the log, so read the gaps off the screen, do not use numbers from this file.
+- The "Shopper's own name" names table is read live from Sepolia through `GET /names` (free). If a note under the table says it fell back to the log, wait a few seconds and reload.
+
 ## Script v2 (about 3 minutes 35; the limit is 4)
 
 Speak at a calm pace: about 140 words a minute. Numbers in [brackets] are read off the board while recording, not from this file.

@@ -76,8 +76,12 @@ Two fixture sellers run on the same host for trying it out: `/fixture/charges-ag
 ### Try it without a wallet
 The board has a "Try it yourself" section: one click runs the real test against one of Shopper's own two fixture sellers on Hedera testnet and shows the settled payments. It calls `GET /demo?seller=charges-again|retry-safe`, which is free. The run is logged as a fixture, so it never counts as an outside seller or as income.
 
+The board also has a "Charged twice, then passed a re-test" panel. It is worked out from the same log: for each seller that charged twice and later passed, it shows the time between the two runs and a link to the payments of both. The page's sticky jump bar links to each section (try it, sellers, books, ENS names, on-chain rule, code).
+
 ## Results as ENSv2 names (Sepolia)
 Shopper owns `x402shopper.eth` on the ENSv2 Sepolia deployment, with its own registry (`0x659C1ef0E33D2a3d4BaD640b45040572a8e4F9CB`) and its own permissioned resolver (`0xFf7Ef75D3c087E7f5aF029990a5e6dFC157Cd7FA`). Each tested seller gets a subname that carries the result as text records and expires after 24 hours, so an old result stops being a promise by itself. A failed re-test unregisters the name.
+
+The board's names table shows each name's state live. It asks `GET /names?labels=a,b` on the service, which reads the registry and the text records on Sepolia (cached for 60 seconds) and runs the buyer rule from `src/policy.ts` on them, so the state shown (active, expired, revoked, none) and the buyer's answer come from the chain and the clock, not from our log. If the service cannot read Sepolia, the board falls back to the log and says so under the table.
 
 The agent describes itself on the same name with the ENSIP-26 agent records: `agent-context` (what it does, how to buy a test, how to read a result), `agent-endpoint[web]` (the board) and `agent-endpoint[x402]` (the paid test). `x402` is not one of the protocols ENSIP-26 lists; the ENSIP allows other values, and this agent is reached by a paid HTTP call, not MCP. Written by `npm run ens -- profile` (Sepolia tx `0xc7a41d450c2ee06b2ddda03c54570c96acfe84f9865db95c7184e519c2c549e3`). The board shows these records in its "Shopper's own name" panel; `GET /agent` on the service reads them live from Sepolia.
 
@@ -144,7 +148,7 @@ Everything is in this repo. Results are kept on Hedera and in ENS, not in a data
 
 | Part | Code | What it does |
 |---|---|---|
-| The agent's service | `src/service.ts` (Express, on Vercel) | `GET /test` is the paid endpoint (x402, 1 HBAR). It runs the seller test, logs the result and returns it. Also `/demo` (free, on our own fixture sellers), `/agent`, `/limits`, `/health` and the two fixture sellers. |
+| The agent's service | `src/service.ts` (Express, on Vercel) | `GET /test` is the paid endpoint (x402, 1 HBAR). It runs the seller test, logs the result and returns it. Also `/demo` (free, on our own fixture sellers), `/agent`, `/limits`, `/names` (free: the live state of up to 30 seller names on Sepolia), `/health` and the two fixture sellers. |
 | Facilitator | `src/facilitator.ts` (inside the service) | Verifies a customer's signed transfer, adds our fee payer's signature and submits it to Hedera. |
 | Seller test | `src/probe.ts` | An unpaid call, a paid call, then the same request with the same key and a fresh payment. Counts the settled payments on the mirror node. |
 | Buyer and guard | `src/buyer.ts`, `src/guard.ts`, `src/spend.ts` | The x402 client the agent pays sellers with. It asks Hedera before paying for the same request again, and holds the limit per payment and per day. |
